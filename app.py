@@ -1,4 +1,3 @@
-
 import streamlit as st
 
 # ==========================================
@@ -17,7 +16,8 @@ st.set_page_config(
 # COLORES Y DISEÑO
 # ==========================================
 
-st.markdown("""
+st.markdown(
+    """
 <style>
 
 /* FONDO GENERAL */
@@ -41,7 +41,8 @@ section[data-testid="stSidebar"] > div {
     background-color: #102B46 !important;
 }
 
-/* Todos los textos del menú lateral */
+
+/* TODOS LOS TEXTOS DEL MENÚ LATERAL */
 
 [data-testid="stSidebar"] p,
 [data-testid="stSidebar"] span,
@@ -54,76 +55,6 @@ section[data-testid="stSidebar"] > div {
     color: white !important;
 }
 
-/* Iconos */
-
-[data-testid="stSidebar"] svg {
-    color: white !important;
-    fill: white !important;
-}
-
-/* Botones y enlaces del menú */
-
-[data-testid="stSidebar"] [data-testid="stPageLink"] {
-    background-color: transparent !important;
-    border-radius: 9px !important;
-}
-
-/* Efecto al pasar el mouse */
-
-[data-testid="stSidebar"] [data-testid="stPageLink"]:hover {
-    background-color: #244967 !important;
-    border-radius: 9px !important;
-}
-
-/* Navegación automática */
-
-import streamlit as st
-
-# ==========================================
-# CONFIGURACIÓN GENERAL
-# ==========================================
-
-st.set_page_config(
-    page_title="Dashboard Enaex Chile | Río Loa",
-    page_icon="🏭",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
-
-
-# ==========================================
-# COLORES Y DISEÑO
-# ==========================================
-
-st.markdown("""
-<style>
-
-/* FONDO GENERAL */
-
-.stApp {
-    background-color: #F4F7FB;
-}
-
-/* PANEL LATERAL AZUL */
-
-section[data-testid="stSidebar"],
-section[data-testid="stSidebar"] > div,
-[data-testid="stSidebar"] {
-    background-color: #102B46 !important;
-}
-
-/* TEXTOS DEL MENÚ LATERAL */
-
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] span,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] a,
-[data-testid="stSidebar"] h1,
-[data-testid="stSidebar"] h2,
-[data-testid="stSidebar"] h3,
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-    color: white !important;
-}
 
 /* ICONOS */
 
@@ -132,23 +63,29 @@ section[data-testid="stSidebar"] > div,
     fill: white !important;
 }
 
-/* BOTONES Y ENLACES */
+
+/* BOTONES Y ENLACES DEL MENÚ */
 
 [data-testid="stSidebar"] [data-testid="stPageLink"] {
     background-color: transparent !important;
     border-radius: 9px !important;
 }
 
+
+/* EFECTO AL PASAR EL MOUSE */
+
 [data-testid="stSidebar"] [data-testid="stPageLink"]:hover {
     background-color: #244967 !important;
     border-radius: 9px !important;
 }
+
 
 /* OCULTAR NAVEGACIÓN AUTOMÁTICA */
 
 [data-testid="stSidebarNav"] {
     display: none !important;
 }
+
 
 /* TÍTULOS */
 
@@ -164,6 +101,7 @@ section[data-testid="stSidebar"] > div,
     color: #64748B;
     margin-bottom: 25px;
 }
+
 
 /* ENCABEZADO */
 
@@ -184,8 +122,8 @@ section[data-testid="stSidebar"] > div,
 .header-subtitle {
     color: #DCEAF7;
     font-size: 15px;
-    margin: 0;
 }
+
 
 /* TARJETAS */
 
@@ -202,6 +140,7 @@ section[data-testid="stSidebar"] > div,
     min-height: 75px;
 }
 
+
 /* PIE DE PÁGINA */
 
 .footer {
@@ -212,7 +151,9 @@ section[data-testid="stSidebar"] > div,
 }
 
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True
+)
 
 
 # ==========================================
@@ -259,19 +200,23 @@ with st.sidebar:
 
 
 # ==========================================
-# ENCABEZADO PRINCIPAL CORREGIDO
+# ENCABEZADO PRINCIPAL
 # ==========================================
 
-st.markdown("""
+st.markdown(
+    """
 <div class="header-box">
-<div class="header-title">
-DASHBOARD DE GESTIÓN DE MATERIAS PRIMAS
+    <div class="header-title">
+        DASHBOARD DE GESTIÓN DE MATERIAS PRIMAS
+    </div>
+
+    <div class="header-subtitle">
+        ENAEX CHILE | Planificación, consumo y análisis de precios
+    </div>
 </div>
-<div class="header-subtitle">
-ENAEX CHILE | Planificación, consumo y análisis de precios
-</div>
-</div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True
+)
 
 
 # ==========================================
@@ -399,8 +344,12 @@ with col3:
 # PIE DE PÁGINA
 # ==========================================
 
-st.markdown("""
+st.markdown(
+    """
 <div class="footer">
-ENAEX CHILE | Dashboard de gestión de materias primas | RÍO LOA
+    ENAEX CHILE | Dashboard de gestión de materias primas
+    | RÍO LOA
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True
+)
