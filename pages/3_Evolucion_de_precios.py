@@ -206,9 +206,6 @@ def cargar_maestros_mrp():
 
     columnas_encontradas = {}
 
-    # Buscar la hoja que contiene las cuatro columnas
-    # necesarias, sin depender del nombre de la pestaña.
-
     columnas_necesarias = [
         "acreedor",
         "proveedor",
@@ -257,8 +254,6 @@ def cargar_maestros_mrp():
             "Descripción del material."
         )
 
-    # Leer los datos de la hoja encontrada.
-
     df_original = pd.read_excel(
         excel,
         sheet_name=hoja_encontrada,
@@ -268,8 +263,6 @@ def cargar_maestros_mrp():
     datos_mrp = df_original.iloc[
         fila_encabezado + 1:
     ].copy()
-
-    # Extraer las columnas exactas.
 
     datos_mrp = datos_mrp[
         [
@@ -286,8 +279,6 @@ def cargar_maestros_mrp():
         "Material",
         "Descripción MRP"
     ]
-
-    # Limpiar información.
 
     datos_mrp["Acreedor"] = (
         datos_mrp["Acreedor"]
@@ -318,10 +309,6 @@ def cargar_maestros_mrp():
         & (datos_mrp["Descripción MRP"] != "")
     ].copy()
 
-    # Maestro de proveedores:
-    # Acreedor = código
-    # Proveedor = nombre.
-
     maestro_proveedores = datos_mrp[
         ["Acreedor", "Proveedor"]
     ].copy()
@@ -333,9 +320,6 @@ def cargar_maestros_mrp():
         subset=["Acreedor"],
         keep="first"
     )
-
-    # Maestro de materiales.
-    # Cada código queda asociado a su descripción del MRP.
 
     maestro_materiales = datos_mrp[
         ["Material", "Descripción MRP"]
@@ -434,14 +418,10 @@ if faltantes:
 
 datos = datos_originales.copy()
 
-# Centro.
-
 datos["Centro"] = (
     limpiar_texto(datos["Centro"])
     .str.upper()
 )
-
-# Filtrar Río Loa.
 
 datos = datos[
     datos["Centro"] == CENTRO_RIO_LOA
@@ -456,21 +436,16 @@ if datos.empty:
     st.stop()
 
 
-# Código del material.
-
 datos["Material"] = (
     datos["Material"]
     .apply(normalizar_codigo)
 )
-
-# Código del proveedor del Excel de precios.
 
 datos["Codigo proveedor"] = (
     datos["Proveedor"]
     .apply(normalizar_codigo)
 )
 
-# Descripción original del Excel.
 
 if "Descripción material" in datos.columns:
 
@@ -489,28 +464,20 @@ else:
     datos["Descripción Excel"] = ""
 
 
-# Número de OC.
-
 datos["Pedido"] = limpiar_texto(
     datos["Pedido"]
 )
-
-# Moneda.
 
 datos["Moneda"] = (
     limpiar_texto(datos["Moneda"])
     .str.upper()
 )
 
-# Fecha.
-
 datos["Fecha"] = pd.to_datetime(
     datos["Fecha contabiliz."],
     errors="coerce",
     dayfirst=True
 )
-
-# Cantidad e importe.
 
 datos["Cantidad"] = convertir_numero(
     datos["Ctd.en UM entrada"]
@@ -521,20 +488,9 @@ datos["Importe"] = convertir_numero(
 )
 
 
-
 # =====================================================
 # 10. CRUCE CON EL MAESTRO DE PROVEEDORES
 # =====================================================
-
-# Excel de precios:
-# Columna Proveedor = código del proveedor.
-#
-# MRP:
-# Columna Acreedor = código del proveedor.
-# Columna Proveedor = nombre del proveedor.
-
-# Renombrar la columna del maestro para evitar
-# conflictos con la columna Proveedor del Excel de precios.
 
 maestro_proveedores_limpio = maestro_proveedores.rename(
     columns={
@@ -542,16 +498,12 @@ maestro_proveedores_limpio = maestro_proveedores.rename(
     }
 ).copy()
 
-# Realizar el cruce utilizando los códigos.
-
 datos = datos.merge(
     maestro_proveedores_limpio,
     left_on="Codigo proveedor",
     right_on="Acreedor",
     how="left"
 )
-
-# Identificar códigos que no encontraron coincidencia.
 
 proveedores_sin_match = (
     datos.loc[
@@ -562,9 +514,6 @@ proveedores_sin_match = (
     .tolist()
 )
 
-# Si no existe coincidencia, conservar una referencia
-# al código para identificar el registro.
-
 datos["Nombre proveedor"] = (
     datos["Nombre proveedor"].fillna(
         datos["Codigo proveedor"].apply(
@@ -573,12 +522,11 @@ datos["Nombre proveedor"] = (
     )
 )
 
-# Eliminar columna auxiliar del cruce.
-
 datos = datos.drop(
     columns=["Acreedor"],
     errors="ignore"
 )
+
 
 # =====================================================
 # 11. CRUCE CON EL MAESTRO DE MATERIALES
@@ -589,9 +537,6 @@ datos = datos.merge(
     on="Material",
     how="left"
 )
-
-# Si un código no aparece en el MRP,
-# se conserva la descripción del Excel de precios.
 
 datos["Descripción"] = (
     datos["Descripción MRP"]
@@ -611,8 +556,6 @@ datos.loc[
 datos = datos[
     datos["Descripción"].astype(str).str.strip() != ""
 ].copy()
-
-# Crear una clave común para agrupar códigos equivalentes.
 
 datos["Clave material"] = (
     datos["Descripción"]
@@ -660,14 +603,6 @@ if datos.empty:
 # 13. CONSOLIDAR MATERIALES Y ÓRDENES DE COMPRA
 # =====================================================
 
-# Los códigos que tienen la misma descripción en el MRP
-# se agrupan como una sola materia prima.
-#
-# Se conservan todos los códigos asociados.
-#
-# Se agrupan las posiciones de una misma OC para obtener
-# un precio unitario ponderado por cantidad.
-
 agrupacion = [
     "Clave material",
     "Pedido",
@@ -692,14 +627,10 @@ datos_precios = (
     .reset_index()
 )
 
-# Precio unitario.
-
 datos_precios["Precio unitario"] = (
     datos_precios["Importe"].abs()
     / datos_precios["Cantidad"].abs()
 )
-
-# Eliminar registros sin cantidad neta.
 
 datos_precios = datos_precios[
     (datos_precios["Cantidad"] != 0)
@@ -910,8 +841,6 @@ st.markdown(
     "para consultar la evolución de sus precios."
 )
 
-# Crear catálogo agrupado por descripción del MRP.
-
 catalogo = (
     datos_precios
     .groupby(
@@ -933,8 +862,6 @@ catalogo["Etiqueta"] = (
     + " -- "
     + catalogo["Descripción"].astype(str)
 )
-
-# Barra de búsqueda.
 
 busqueda = st.text_input(
     "Buscar materia prima",
@@ -969,7 +896,6 @@ if catalogo_filtrado.empty:
 
     st.stop()
 
-# Lista desplegable.
 
 seleccion = st.selectbox(
     "Seleccionar materia prima",
@@ -983,8 +909,6 @@ material_seleccionado = catalogo_filtrado[
 clave_seleccionada = material_seleccionado[
     "Clave material"
 ]
-
-# Obtener todos los registros de los códigos agrupados.
 
 detalle = datos_precios[
     datos_precios["Clave material"] == clave_seleccionada
@@ -1157,6 +1081,318 @@ else:
     st.plotly_chart(
         figura,
         use_container_width=True
+    )
+
+
+# =====================================================
+# 19.1 PROYECCIÓN DE PRECIOS MEDIANTE PROMEDIO MÓVIL
+# =====================================================
+
+st.divider()
+
+st.subheader("Proyección de precios")
+
+st.markdown(
+    "Proyección del precio unitario para los próximos tres meses, "
+    "utilizando el promedio móvil de los últimos tres meses con "
+    "registros de compra. Cada mes proyectado se incorpora al cálculo "
+    "del mes siguiente. Las monedas se calculan por separado."
+)
+
+if not detalle.empty:
+
+    datos_proyeccion = detalle.copy()
+
+    datos_proyeccion["Periodo"] = (
+        datos_proyeccion["Fecha"].dt.to_period("M")
+    )
+
+    # Precio mensual ponderado:
+    # importe total dividido por cantidad total.
+
+    mensual = (
+        datos_proyeccion
+        .groupby(
+            ["Periodo", "Moneda"],
+            as_index=False
+        )
+        .agg(
+            Importe_total=("Importe", lambda x: x.abs().sum()),
+            Cantidad_total=("Cantidad", lambda x: x.abs().sum())
+        )
+    )
+
+    mensual = mensual[
+        mensual["Cantidad_total"] > 0
+    ].copy()
+
+    mensual["Precio promedio"] = (
+        mensual["Importe_total"]
+        / mensual["Cantidad_total"]
+    )
+
+    mensual = mensual.sort_values(
+        ["Moneda", "Periodo"]
+    )
+
+    if mensual.empty:
+
+        st.info(
+            "No existen registros suficientes para calcular "
+            "la proyección de precios."
+        )
+
+    else:
+
+        MESES_PROYECCION = 3
+
+        datos_reales = []
+        datos_futuros = []
+        puntos_union = []
+        tabla_resultados = []
+
+        # Cada moneda mantiene su propia serie.
+
+        for moneda in sorted(
+            mensual["Moneda"].dropna().unique()
+        ):
+
+            historial_moneda = mensual[
+                mensual["Moneda"] == moneda
+            ].sort_values("Periodo").copy()
+
+            if historial_moneda.empty:
+                continue
+
+            # Registrar precios mensuales reales.
+
+            for _, fila in historial_moneda.iterrows():
+
+                datos_reales.append({
+                    "Fecha": fila["Periodo"].to_timestamp(),
+                    "Precio": fila["Precio promedio"],
+                    "Moneda": moneda,
+                    "Serie": "Precio real"
+                })
+
+            valores_historicos = (
+                historial_moneda["Precio promedio"]
+                .astype(float)
+                .tolist()
+            )
+
+            ultimo_periodo = historial_moneda[
+                "Periodo"
+            ].max()
+
+            ultimo_registro = historial_moneda.iloc[-1]
+
+            # Punto de unión entre precio real y proyección.
+
+            puntos_union.append({
+                "Fecha": ultimo_periodo.to_timestamp(),
+                "Precio": float(
+                    ultimo_registro["Precio promedio"]
+                ),
+                "Moneda": moneda,
+                "Serie": "Precio proyectado"
+            })
+
+            # Proyectar los próximos tres meses.
+
+            for i in range(MESES_PROYECCION):
+
+                ultimos_tres = valores_historicos[-3:]
+
+                promedio_movil = (
+                    sum(ultimos_tres)
+                    / len(ultimos_tres)
+                )
+
+                periodo_futuro = (
+                    ultimo_periodo + i + 1
+                )
+
+                datos_futuros.append({
+                    "Fecha": periodo_futuro.to_timestamp(),
+                    "Precio": promedio_movil,
+                    "Moneda": moneda,
+                    "Serie": "Precio proyectado"
+                })
+
+                tabla_resultados.append({
+
+                    "Moneda": moneda,
+
+                    "Mes proyectado": str(
+                        periodo_futuro
+                    ),
+
+                    "Mes anterior 1": (
+                        valores_historicos[-1]
+                    ),
+
+                    "Mes anterior 2": (
+                        valores_historicos[-2]
+                        if len(valores_historicos) >= 2
+                        else None
+                    ),
+
+                    "Mes anterior 3": (
+                        valores_historicos[-3]
+                        if len(valores_historicos) >= 3
+                        else None
+                    ),
+
+                    "Precio proyectado": promedio_movil
+
+                })
+
+                # El precio proyectado se incorpora
+                # al historial para el siguiente mes.
+
+                valores_historicos.append(
+                    promedio_movil
+                )
+
+        # -------------------------------------------------
+        # CONSTRUIR GRÁFICO
+        # -------------------------------------------------
+
+        grafico_real = pd.DataFrame(
+            datos_reales
+        )
+
+        grafico_proyectado = pd.DataFrame(
+            puntos_union + datos_futuros
+        )
+
+        datos_grafico_proyeccion = pd.concat(
+            [
+                grafico_real,
+                grafico_proyectado
+            ],
+            ignore_index=True
+        )
+
+        if not datos_grafico_proyeccion.empty:
+
+            figura_proyeccion = px.line(
+                datos_grafico_proyeccion,
+                x="Fecha",
+                y="Precio",
+                color="Serie",
+                facet_row="Moneda",
+                markers=True,
+                color_discrete_map={
+                    "Precio real": "#245A91",
+                    "Precio proyectado": "#E58A26"
+                },
+                labels={
+                    "Fecha": "Mes",
+                    "Precio": "Precio unitario",
+                    "Serie": "Tipo de dato",
+                    "Moneda": "Moneda"
+                }
+            )
+
+            figura_proyeccion.update_traces(
+                line=dict(width=3),
+                marker=dict(size=8),
+                hovertemplate=(
+                    "<b>%{x|%B %Y}</b><br>"
+                    "Precio unitario: %{y:,.2f}"
+                    "<extra></extra>"
+                )
+            )
+
+            figura_proyeccion.update_layout(
+                height=max(
+                    430,
+                    300 * mensual["Moneda"].nunique()
+                ),
+                paper_bgcolor="white",
+                plot_bgcolor="white",
+                hovermode="x unified",
+                legend_title_text="",
+                margin=dict(
+                    t=35,
+                    b=30,
+                    l=20,
+                    r=20
+                )
+            )
+
+            figura_proyeccion.update_xaxes(
+                title_text="Mes",
+                tickformat="%b %Y",
+                showgrid=False
+            )
+
+            figura_proyeccion.update_yaxes(
+                title_text="Precio unitario",
+                showgrid=True,
+                gridcolor="#E2E8F0",
+                tickformat=",.2f"
+            )
+
+            st.plotly_chart(
+                figura_proyeccion,
+                use_container_width=True
+            )
+
+        # -------------------------------------------------
+        # TABLA DE CÁLCULO DE LA PROYECCIÓN
+        # -------------------------------------------------
+
+        st.markdown(
+            "#### Detalle del cálculo de proyección"
+        )
+
+        tabla_proyeccion = pd.DataFrame(
+            tabla_resultados
+        )
+
+        if not tabla_proyeccion.empty:
+
+            columnas_precio = [
+                "Mes anterior 1",
+                "Mes anterior 2",
+                "Mes anterior 3",
+                "Precio proyectado"
+            ]
+
+            for columna in columnas_precio:
+
+                tabla_proyeccion[columna] = (
+                    tabla_proyeccion[columna].apply(
+                        lambda x: (
+                            formato_numero(x, 2)
+                            if pd.notna(x)
+                            else "—"
+                        )
+                    )
+                )
+
+            st.dataframe(
+                tabla_proyeccion,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        st.caption(
+            "El precio mensual corresponde al importe total dividido "
+            "por la cantidad total comprada en ese mes. La proyección "
+            "utiliza hasta tres meses anteriores con compras registradas; "
+            "si hay menos de tres meses disponibles, utiliza los existentes. "
+            "CLP y USD se proyectan por separado."
+        )
+
+else:
+
+    st.info(
+        "No existen datos históricos para generar "
+        "la proyección de precios."
     )
 
 
