@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -76,15 +75,21 @@ with st.sidebar:
         icon="📊"
     )
 
-    st.page_link(
-        "pages/3_Evolucion_de_precios.py",
-        label="Evolución de precios",
-        icon="📈"
-    )
+   st.page_link(
+    "pages/3_Evolucion_de_precios.py",
+    label="Evolución de precios",
+    icon="📈"
+)
 
-    st.divider()
+st.divider()
 
-    st.caption("Dashboard de gestión y análisis")
+st.page_link(
+    "pages/4_Administracion.py",
+    label="Administración",
+    icon="🔐"
+)
+
+st.caption("Dashboard de gestión y análisis")
 
 from modules.github_storage import (
     descargar_archivo_github,
