@@ -1085,12 +1085,78 @@ else:
 
 
 # =====================================================
-# 19.1 PROYECCIÓN DE PRECIOS MEDIANTE PROMEDIO MÓVIL
+# 20. TABLA DE DETALLE DE ÓRDENES DE COMPRA
+# =====================================================
+
+st.subheader(
+    "Detalle de órdenes de compra"
+)
+
+st.markdown(
+    "A continuación se presentan los registros utilizados "
+    "para construir el gráfico de evolución de precios."
+)
+
+tabla_detalle = detalle[
+    [
+        "Codigos_material",
+        "Descripción",
+        "Pedido",
+        "Fecha",
+        "Precio unitario",
+        "Moneda",
+        "Nombre proveedor"
+    ]
+].copy()
+
+tabla_detalle = tabla_detalle.rename(
+    columns={
+        "Codigos_material": "Código(s) de material",
+        "Descripción": "Nombre del material",
+        "Pedido": "N.º de OC",
+        "Fecha": "Fecha de OC (contabilización)",
+        "Precio unitario": "Precio unitario",
+        "Moneda": "Moneda",
+        "Nombre proveedor": "Proveedor"
+    }
+)
+
+tabla_detalle = tabla_detalle.sort_values(
+    "Fecha de OC (contabilización)",
+    ascending=True
+)
+
+tabla_detalle[
+    "Fecha de OC (contabilización)"
+] = (
+    tabla_detalle[
+        "Fecha de OC (contabilización)"
+    ].dt.strftime("%d-%m-%Y")
+)
+
+tabla_detalle["Precio unitario"] = (
+    tabla_detalle["Precio unitario"]
+    .apply(
+        lambda x: formato_numero(x, 2)
+    )
+)
+
+st.dataframe(
+    tabla_detalle,
+    use_container_width=True,
+    hide_index=True
+)
+
+
+# =====================================================
+# 21. PROYECCIÓN DE PRECIOS MEDIANTE PROMEDIO MÓVIL
 # =====================================================
 
 st.divider()
 
-st.subheader("Proyección de precios")
+st.subheader(
+    "Proyección de precios"
+)
 
 st.markdown(
     "Proyección del precio unitario para los próximos tres meses, "
@@ -1106,9 +1172,6 @@ if not detalle.empty:
     datos_proyeccion["Periodo"] = (
         datos_proyeccion["Fecha"].dt.to_period("M")
     )
-
-    # Precio mensual ponderado:
-    # importe total dividido por cantidad total.
 
     mensual = (
         datos_proyeccion
@@ -1151,8 +1214,6 @@ if not detalle.empty:
         puntos_union = []
         tabla_resultados = []
 
-        # Cada moneda mantiene su propia serie.
-
         for moneda in sorted(
             mensual["Moneda"].dropna().unique()
         ):
@@ -1163,8 +1224,6 @@ if not detalle.empty:
 
             if historial_moneda.empty:
                 continue
-
-            # Registrar precios mensuales reales.
 
             for _, fila in historial_moneda.iterrows():
 
@@ -1187,8 +1246,6 @@ if not detalle.empty:
 
             ultimo_registro = historial_moneda.iloc[-1]
 
-            # Punto de unión entre precio real y proyección.
-
             puntos_union.append({
                 "Fecha": ultimo_periodo.to_timestamp(),
                 "Precio": float(
@@ -1197,8 +1254,6 @@ if not detalle.empty:
                 "Moneda": moneda,
                 "Serie": "Precio proyectado"
             })
-
-            # Proyectar los próximos tres meses.
 
             for i in range(MESES_PROYECCION):
 
@@ -1248,16 +1303,9 @@ if not detalle.empty:
 
                 })
 
-                # El precio proyectado se incorpora
-                # al historial para el siguiente mes.
-
                 valores_historicos.append(
                     promedio_movil
                 )
-
-        # -------------------------------------------------
-        # CONSTRUIR GRÁFICO
-        # -------------------------------------------------
 
         grafico_real = pd.DataFrame(
             datos_reales
@@ -1341,10 +1389,6 @@ if not detalle.empty:
                 use_container_width=True
             )
 
-        # -------------------------------------------------
-        # TABLA DE CÁLCULO DE LA PROYECCIÓN
-        # -------------------------------------------------
-
         st.markdown(
             "#### Detalle del cálculo de proyección"
         )
@@ -1397,71 +1441,7 @@ else:
 
 
 # =====================================================
-# 20. TABLA DE DETALLE DE ÓRDENES DE COMPRA
-# =====================================================
-
-st.subheader(
-    "Detalle de órdenes de compra"
-)
-
-st.markdown(
-    "A continuación se presentan los registros utilizados "
-    "para construir el gráfico de evolución de precios."
-)
-
-tabla_detalle = detalle[
-    [
-        "Codigos_material",
-        "Descripción",
-        "Pedido",
-        "Fecha",
-        "Precio unitario",
-        "Moneda",
-        "Nombre proveedor"
-    ]
-].copy()
-
-tabla_detalle = tabla_detalle.rename(
-    columns={
-        "Codigos_material": "Código(s) de material",
-        "Descripción": "Nombre del material",
-        "Pedido": "N.º de OC",
-        "Fecha": "Fecha de OC (contabilización)",
-        "Precio unitario": "Precio unitario",
-        "Moneda": "Moneda",
-        "Nombre proveedor": "Proveedor"
-    }
-)
-
-tabla_detalle = tabla_detalle.sort_values(
-    "Fecha de OC (contabilización)",
-    ascending=True
-)
-
-tabla_detalle[
-    "Fecha de OC (contabilización)"
-] = (
-    tabla_detalle[
-        "Fecha de OC (contabilización)"
-    ].dt.strftime("%d-%m-%Y")
-)
-
-tabla_detalle["Precio unitario"] = (
-    tabla_detalle["Precio unitario"]
-    .apply(
-        lambda x: formato_numero(x, 2)
-    )
-)
-
-st.dataframe(
-    tabla_detalle,
-    use_container_width=True,
-    hide_index=True
-)
-
-
-# =====================================================
-# 21. PROVEEDORES SIN COINCIDENCIA
+# 22. PROVEEDORES SIN COINCIDENCIA
 # =====================================================
 
 if proveedores_sin_match:
@@ -1486,7 +1466,7 @@ if proveedores_sin_match:
 
 
 # =====================================================
-# 22. PIE DE PÁGINA
+# 23. PIE DE PÁGINA
 # =====================================================
 
 st.markdown(
