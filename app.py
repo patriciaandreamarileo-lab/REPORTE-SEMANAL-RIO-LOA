@@ -198,26 +198,18 @@ with st.sidebar:
 
     st.caption("Dashboard de gestión y análisis")
 
-
 # ==========================================
-# ENCABEZADO PRINCIPAL
+# ENCABEZADO PRINCIPAL CORREGIDO
 # ==========================================
 
 st.markdown(
-    """
-<div class="header-box">
-    <div class="header-title">
-        DASHBOARD DE GESTIÓN DE MATERIAS PRIMAS
-    </div>
-
-    <div class="header-subtitle">
-        ENAEX CHILE | Planificación, consumo y análisis de precios
-    </div>
-</div>
-""",
+    '<div class="header-box"><div class="header-title">'
+    'DASHBOARD DE GESTIÓN DE MATERIAS PRIMAS'
+    '</div><div class="header-subtitle">'
+    'ENAEX CHILE | Planificación, consumo y análisis de precios'
+    '</div></div>',
     unsafe_allow_html=True
 )
-
 
 # ==========================================
 # PRESENTACIÓN
