@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -6,47 +7,108 @@ from io import BytesIO
 from datetime import datetime, date
 from openpyxl import load_workbook
 
-# ==========================================
-# MENÚ LATERAL Y DISEÑO ENAEX
-# ==========================================
+from modules.github_storage import (
+    descargar_archivo_github,
+    RUTA_MRP
+)
+
+
+# =====================================================
+# 1. CONFIGURACIÓN GENERAL
+# =====================================================
+
+st.set_page_config(
+    page_title="Consumo promedio | Río Loa",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+RUTA_CONSUMO = "data/CONSUMO/consumo_rio_loa.xlsx"
+CENTRO_RIO_LOA = "E024"
+
+
+# =====================================================
+# 2. ESTILOS Y MENÚ LATERAL
+# =====================================================
 
 st.markdown("""
 <style>
 
-/* Fondo del menú lateral */
+/* FONDO GENERAL */
+
+.stApp {
+    background-color: #F4F7FB;
+}
+
+/* MENÚ LATERAL */
+
 section[data-testid="stSidebar"],
-section[data-testid="stSidebar"] > div {
+section[data-testid="stSidebar"] > div,
+[data-testid="stSidebar"] {
     background-color: #102B46 !important;
 }
 
-/* Ocultar navegación automática de Streamlit */
+/* TEXTOS DEL MENÚ */
+
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] span,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] a,
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+    color: white !important;
+}
+
+/* ICONOS */
+
+[data-testid="stSidebar"] svg {
+    color: white !important;
+    fill: white !important;
+}
+
+/* ENLACES */
+
+[data-testid="stSidebar"] [data-testid="stPageLink"] {
+    background-color: transparent !important;
+    border-radius: 9px !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stPageLink"]:hover {
+    background-color: #244967 !important;
+    border-radius: 9px !important;
+}
+
+/* OCULTAR MENÚ AUTOMÁTICO */
+
 [data-testid="stSidebarNav"] {
     display: none !important;
 }
 
-/* Textos del menú */
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] span,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] h1,
-[data-testid="stSidebar"] h2,
-[data-testid="stSidebar"] h3 {
-    color: white !important;
+/* CONTENIDO */
+
+.descripcion {
+    color: #64748B;
+    font-size: 16px;
+    margin-bottom: 20px;
 }
 
-/* Iconos */
-[data-testid="stSidebar"] svg {
-    color: white !important;
-    fill: white !important;
+div[data-testid="stMetric"] {
+    background: white;
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
 }
 
 </style>
 """, unsafe_allow_html=True)
 
 
-# ==========================================
-# NAVEGACIÓN PERSONALIZADA
-# ==========================================
+# =====================================================
+# 2.1 NAVEGACIÓN PERSONALIZADA
+# =====================================================
 
 with st.sidebar:
 
@@ -75,62 +137,21 @@ with st.sidebar:
         icon="📊"
     )
 
-   st.page_link(
-    "pages/3_Evolucion_de_precios.py",
-    label="Evolución de precios",
-    icon="📈"
-)
+    st.page_link(
+        "pages/3_Evolucion_de_precios.py",
+        label="Evolución de precios",
+        icon="📈"
+    )
 
-st.divider()
+    st.divider()
 
-st.page_link(
-    "pages/4_Administracion.py",
-    label="Administración",
-    icon="🔐"
-)
+    st.page_link(
+        "pages/4_Administracion.py",
+        label="Administración",
+        icon="🔐"
+    )
 
-st.caption("Dashboard de gestión y análisis")
-
-from modules.github_storage import (
-    descargar_archivo_github,
-    RUTA_MRP
-)
-
-
-# =====================================================
-# 1. CONFIGURACIÓN GENERAL
-# =====================================================
-
-RUTA_CONSUMO = "data/CONSUMO/consumo_rio_loa.xlsx"
-CENTRO_RIO_LOA = "E024"
-
-
-# =====================================================
-# 2. ESTILOS
-# =====================================================
-
-st.markdown("""
-<style>
-
-.stApp {
-    background-color: #F4F7FB;
-}
-
-.descripcion {
-    color: #64748B;
-    font-size: 16px;
-    margin-bottom: 20px;
-}
-
-div[data-testid="stMetric"] {
-    background: white;
-    padding: 16px;
-    border-radius: 10px;
-    border: 1px solid #E2E8F0;
-}
-
-</style>
-""", unsafe_allow_html=True)
+    st.caption("Dashboard de gestión y análisis")
 
 
 # =====================================================
