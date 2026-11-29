@@ -1,3 +1,4 @@
+
 import streamlit as st
 
 # ==========================================
@@ -42,7 +43,7 @@ section[data-testid="stSidebar"] > div {
 }
 
 
-/* TODOS LOS TEXTOS DEL MENÚ LATERAL */
+/* TEXTOS DEL MENÚ LATERAL */
 
 [data-testid="stSidebar"] p,
 [data-testid="stSidebar"] span,
@@ -64,7 +65,7 @@ section[data-testid="stSidebar"] > div {
 }
 
 
-/* BOTONES Y ENLACES DEL MENÚ */
+/* BOTONES Y ENLACES */
 
 [data-testid="stSidebar"] [data-testid="stPageLink"] {
     background-color: transparent !important;
@@ -194,12 +195,21 @@ with st.sidebar:
         icon="📈"
     )
 
+    # NUEVO: ADMINISTRACIÓN
+
+    st.page_link(
+        "pages/4_Administracion.py",
+        label="Administración",
+        icon="⚙️"
+    )
+
     st.divider()
 
     st.caption("Dashboard de gestión y análisis")
 
+
 # ==========================================
-# ENCABEZADO PRINCIPAL CORREGIDO
+# ENCABEZADO PRINCIPAL
 # ==========================================
 
 st.markdown(
@@ -210,6 +220,7 @@ st.markdown(
     '</div></div>',
     unsafe_allow_html=True
 )
+
 
 # ==========================================
 # PRESENTACIÓN
@@ -233,7 +244,7 @@ st.markdown(
 # TARJETAS DE NAVEGACIÓN
 # ==========================================
 
-col1, col2, col3 = st.columns(3, gap="large")
+col1, col2, col3, col4 = st.columns(4, gap="medium")
 
 
 # ==========================================
@@ -327,6 +338,38 @@ with col3:
         st.page_link(
             "pages/3_Evolucion_de_precios.py",
             label="Ingresar a precios",
+            icon="➡️",
+            use_container_width=True
+        )
+
+
+# ==========================================
+# TARJETA 4: ADMINISTRACIÓN
+# ==========================================
+
+with col4:
+
+    with st.container(border=True):
+
+        st.markdown("## ⚙️")
+
+        st.markdown(
+            '<div class="card-title">Administración</div>',
+            unsafe_allow_html=True
+        )
+
+        st.markdown(
+            '<div class="card-description">'
+            'Gestiona y actualiza los archivos de planificación MRP, '
+            'consumo SAP y precios de compra utilizados '
+            'en el dashboard.'
+            '</div>',
+            unsafe_allow_html=True
+        )
+
+        st.page_link(
+            "pages/4_Administracion.py",
+            label="Ingresar a administración",
             icon="➡️",
             use_container_width=True
         )
