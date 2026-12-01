@@ -1,8 +1,11 @@
+
 import streamlit as st
 import pandas as pd
 
 from io import BytesIO
+
 from modules.navegacion import configurar_navegacion
+
 from modules.github_storage import (
     subir_archivo_github,
     descargar_archivo_github
@@ -23,7 +26,9 @@ st.set_page_config(
 configurar_navegacion()
 
 
-# Rutas internas de GitHub
+# =====================================================
+# 2. RUTAS DE ARCHIVOS EN GITHUB
+# =====================================================
 
 RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
 
@@ -33,7 +38,7 @@ RUTA_PRECIOS = "data/PRECIOS/precios_rio_loa.xlsx"
 
 
 # =====================================================
-# 2. ESTILOS
+# 3. ESTILOS
 # =====================================================
 
 st.markdown("""
@@ -55,7 +60,7 @@ div[data-testid="stMetric"] {
 
 
 # =====================================================
-# 3. ENCABEZADO
+# 4. ENCABEZADO
 # =====================================================
 
 st.title("Administración")
@@ -69,7 +74,7 @@ st.divider()
 
 
 # =====================================================
-# 4. AUTENTICACIÓN
+# 5. AUTENTICACIÓN
 # =====================================================
 
 st.subheader("Acceso de administrador")
@@ -119,7 +124,7 @@ if not st.session_state.admin_autorizado:
 
 
 # =====================================================
-# 5. CERRAR SESIÓN
+# 6. CERRAR SESIÓN
 # =====================================================
 
 col_titulo, col_cerrar = st.columns([4, 1])
@@ -143,12 +148,31 @@ st.divider()
 
 
 # =====================================================
-# 6. FUNCIÓN PARA LEER EXCEL
+# 7. FUNCIÓN PARA LEER EXCEL
 # =====================================================
+
+def obtener_bytes(archivo):
+
+    contenido = archivo.getvalue()
+
+    if not isinstance(contenido, bytes):
+
+        raise TypeError(
+            "No fue posible obtener el archivo en formato binario."
+        )
+
+    if not contenido:
+
+        raise ValueError(
+            "El archivo seleccionado está vacío."
+        )
+
+    return contenido
+
 
 def leer_excel(archivo, hoja="Data", nrows=None):
 
-    contenido = archivo.getvalue()
+    contenido = obtener_bytes(archivo)
 
     return pd.read_excel(
         BytesIO(contenido),
@@ -160,12 +184,12 @@ def leer_excel(archivo, hoja="Data", nrows=None):
 
 
 # =====================================================
-# 7. VALIDACIÓN DEL MRP
+# 8. VALIDACIÓN DEL MRP
 # =====================================================
 
 def validar_mrp(archivo):
 
-    contenido = archivo.getvalue()
+    contenido = obtener_bytes(archivo)
 
     excel = pd.ExcelFile(
         BytesIO(contenido),
@@ -176,6 +200,12 @@ def validar_mrp(archivo):
 
         raise ValueError(
             "El archivo MRP no contiene la hoja NS."
+        )
+
+    if "MRP" not in excel.sheet_names:
+
+        raise ValueError(
+            "El archivo MRP no contiene la hoja MRP."
         )
 
     datos = pd.read_excel(
@@ -217,13 +247,15 @@ def validar_mrp(archivo):
 
 
 # =====================================================
-# 8. VALIDACIÓN DEL CONSUMO MENSUAL
+# 9. VALIDACIÓN DEL CONSUMO MENSUAL
 # =====================================================
 
 def validar_consumo(archivo):
 
+    contenido = obtener_bytes(archivo)
+
     excel = pd.ExcelFile(
-        BytesIO(archivo.getvalue()),
+        BytesIO(contenido),
         engine="openpyxl"
     )
 
@@ -233,10 +265,11 @@ def validar_consumo(archivo):
             "El archivo de consumo no contiene la hoja Data."
         )
 
-    datos = leer_excel(
-        archivo,
-        hoja="Data",
-        nrows=5
+    datos = pd.read_excel(
+        BytesIO(contenido),
+        sheet_name="Data",
+        nrows=5,
+        engine="openpyxl"
     )
 
     columnas_requeridas = [
@@ -264,13 +297,15 @@ def validar_consumo(archivo):
 
 
 # =====================================================
-# 9. VALIDACIÓN DE PRECIOS
+# 10. VALIDACIÓN DE PRECIOS
 # =====================================================
 
 def validar_precios(archivo):
 
+    contenido = obtener_bytes(archivo)
+
     excel = pd.ExcelFile(
-        BytesIO(archivo.getvalue()),
+        BytesIO(contenido),
         engine="openpyxl"
     )
 
@@ -280,10 +315,11 @@ def validar_precios(archivo):
             "El archivo de precios no contiene la hoja Data."
         )
 
-    datos = leer_excel(
-        archivo,
-        hoja="Data",
-        nrows=5
+    datos = pd.read_excel(
+        BytesIO(contenido),
+        sheet_name="Data",
+        nrows=5,
+        engine="openpyxl"
     )
 
     columnas_requeridas = [
@@ -315,10 +351,15 @@ def validar_precios(archivo):
 
 
 # =====================================================
-# 10. FUNCIÓN GENERAL PARA SUBIR ARCHIVOS
+# 11. FUNCIÓN GENERAL PARA SUBIR ARCHIVOS
 # =====================================================
 
-def procesar_carga(archivo, ruta, funcion_validacion, nombre):
+def procesar_carga(
+    archivo,
+    ruta,
+    funcion_validacion,
+    nombre
+):
 
     try:
 
@@ -330,16 +371,29 @@ def procesar_carga(archivo, ruta, funcion_validacion, nombre):
 
             return
 
+        # Obtener los bytes del archivo seleccionado.
+
+        contenido = obtener_bytes(archivo)
+
+        # Validar el Excel antes de subirlo.
+
         funcion_validacion(archivo)
 
+        # IMPORTANTE:
+        # Primero se envía la ruta y después los bytes.
+
         subir_archivo_github(
-            archivo,
-            ruta
+            ruta,
+            contenido,
+            mensaje=f"Actualización de {nombre} desde dashboard"
         )
 
         st.success(
             f"{nombre} actualizado correctamente en GitHub."
         )
+
+        # Limpiar cachés para que las páginas
+        # puedan leer los nuevos archivos.
 
         st.cache_data.clear()
 
@@ -351,7 +405,7 @@ def procesar_carga(archivo, ruta, funcion_validacion, nombre):
 
 
 # =====================================================
-# 11. ACTUALIZACIÓN DEL MRP
+# 12. ACTUALIZACIÓN DEL MRP
 # =====================================================
 
 st.subheader("Actualización del MRP")
@@ -392,7 +446,7 @@ st.divider()
 
 
 # =====================================================
-# 12. ACTUALIZACIÓN DEL CONSUMO MENSUAL
+# 13. ACTUALIZACIÓN DEL CONSUMO MENSUAL
 # =====================================================
 
 st.subheader("Actualización del consumo mensual")
@@ -432,7 +486,7 @@ st.divider()
 
 
 # =====================================================
-# 13. ACTUALIZACIÓN DE PRECIOS DE RÍO LOA
+# 14. ACTUALIZACIÓN DE PRECIOS DE RÍO LOA
 # =====================================================
 
 st.subheader("Actualización de precios de Río Loa")
@@ -473,7 +527,7 @@ st.divider()
 
 
 # =====================================================
-# 14. ESTADO DE LOS ARCHIVOS EN GITHUB
+# 15. ESTADO DE LOS ARCHIVOS EN GITHUB
 # =====================================================
 
 st.subheader("Archivos almacenados en GitHub")
@@ -481,7 +535,9 @@ st.subheader("Archivos almacenados en GitHub")
 col1, col2, col3 = st.columns(3)
 
 
-# Estado del MRP
+# -----------------------------------------------------
+# ESTADO DEL MRP
+# -----------------------------------------------------
 
 with col1:
 
@@ -503,14 +559,16 @@ with col1:
                 "MRP: archivo no encontrado"
             )
 
-    except Exception:
+    except Exception as error:
 
         st.warning(
-            "MRP: no fue posible verificar el archivo"
+            f"MRP: no fue posible verificar el archivo. {error}"
         )
 
 
-# Estado del consumo
+# -----------------------------------------------------
+# ESTADO DEL CONSUMO
+# -----------------------------------------------------
 
 with col2:
 
@@ -532,14 +590,16 @@ with col2:
                 "Consumo: archivo no encontrado"
             )
 
-    except Exception:
+    except Exception as error:
 
         st.warning(
-            "Consumo: no fue posible verificar el archivo"
+            f"Consumo: no fue posible verificar el archivo. {error}"
         )
 
 
-# Estado de precios
+# -----------------------------------------------------
+# ESTADO DE PRECIOS
+# -----------------------------------------------------
 
 with col3:
 
@@ -561,10 +621,10 @@ with col3:
                 "Precios: archivo no encontrado"
             )
 
-    except Exception:
+    except Exception as error:
 
         st.warning(
-            "Precios: no fue posible verificar el archivo"
+            f"Precios: no fue posible verificar el archivo. {error}"
         )
 
 
@@ -572,7 +632,7 @@ st.divider()
 
 
 # =====================================================
-# 15. PIE DE PÁGINA
+# 16. PIE DE PÁGINA
 # =====================================================
 
 st.markdown(
