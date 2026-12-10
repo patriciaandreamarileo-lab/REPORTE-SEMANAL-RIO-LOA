@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -9,7 +8,9 @@ from openpyxl import load_workbook
 
 from modules.github_storage import (
     descargar_archivo_github,
-    RUTA_MRP
+    obtener_fecha_actualizacion_github,
+    RUTA_MRP,
+    RUTA_CONSUMO
 )
 
 
@@ -24,7 +25,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-RUTA_CONSUMO = "data/CONSUMO/consumo_rio_loa.xlsx"
 CENTRO_RIO_LOA = "E024"
 
 
@@ -35,21 +35,15 @@ CENTRO_RIO_LOA = "E024"
 st.markdown("""
 <style>
 
-/* FONDO GENERAL */
-
 .stApp {
     background-color: #F4F7FB;
 }
-
-/* MENÚ LATERAL */
 
 section[data-testid="stSidebar"],
 section[data-testid="stSidebar"] > div,
 [data-testid="stSidebar"] {
     background-color: #102B46 !important;
 }
-
-/* TEXTOS DEL MENÚ */
 
 [data-testid="stSidebar"] p,
 [data-testid="stSidebar"] span,
@@ -62,14 +56,10 @@ section[data-testid="stSidebar"] > div,
     color: white !important;
 }
 
-/* ICONOS */
-
 [data-testid="stSidebar"] svg {
     color: white !important;
     fill: white !important;
 }
-
-/* ENLACES */
 
 [data-testid="stSidebar"] [data-testid="stPageLink"] {
     background-color: transparent !important;
@@ -81,13 +71,9 @@ section[data-testid="stSidebar"] > div,
     border-radius: 9px !important;
 }
 
-/* OCULTAR MENÚ AUTOMÁTICO */
-
 [data-testid="stSidebarNav"] {
     display: none !important;
 }
-
-/* CONTENIDO */
 
 .descripcion {
     color: #64748B;
@@ -426,6 +412,7 @@ with col_actualizar:
 
         cargar_consumo.clear()
         cargar_datos_mrp.clear()
+        obtener_fecha_actualizacion_github.clear()
 
         st.rerun()
 
@@ -619,6 +606,49 @@ st.markdown(
     "Análisis histórico de los movimientos y consumo "
     "de materias primas de Río Loa."
 )
+
+
+# -----------------------------------------------------
+# 9.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL CONSUMO
+# -----------------------------------------------------
+
+try:
+
+    fecha_actualizacion = obtener_fecha_actualizacion_github(
+        RUTA_CONSUMO
+    )
+
+    if fecha_actualizacion:
+
+        st.markdown(
+            f"""
+<div style="display:flex; align-items:center; gap:16px; background:linear-gradient(110deg,#E4EFF9,#F0F6FC); border-left:5px solid #24669A; padding:16px 22px; border-radius:10px; margin-top:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(18,52,84,0.08);">
+    <div style="font-size:30px; min-width:35px;">🕒</div>
+    <div>
+        <div style="color:#45627D; font-size:13px; font-weight:700; letter-spacing:0.8px; margin-bottom:5px;">
+            ÚLTIMA ACTUALIZACIÓN DEL CONSUMO MENSUAL
+        </div>
+        <div style="color:#123454; font-size:20px; font-weight:700;">
+            {fecha_actualizacion}
+        </div>
+    </div>
+</div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    else:
+
+        st.warning(
+            "No fue posible obtener la fecha de actualización del archivo de consumo."
+        )
+
+except Exception:
+
+    st.warning(
+        "Fecha de actualización del consumo mensual no disponible."
+    )
+
 
 encabezado_html = (
     '<div style="background:linear-gradient(110deg,#153653 0%,#286B9B 100%);'
