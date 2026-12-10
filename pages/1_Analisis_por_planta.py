@@ -142,79 +142,39 @@ st.markdown(
 )
 
 
+
 # -----------------------------------------------------
 # 4.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL MRP
 # -----------------------------------------------------
 
 try:
 
-    fecha_actualizacion = obtener_fecha_actualizacion_github(
-        RUTA_MRP
-    )
+    fecha_actualizacion = obtener_fecha_actualizacion_github(RUTA_MRP)
 
     if fecha_actualizacion:
 
         st.markdown(
             f"""
-            <div style="
-                display: flex;
-                align-items: center;
-                gap: 14px;
-                background: linear-gradient(110deg, #E4EFF9, #F0F6FC);
-                border-left: 5px solid #24669A;
-                padding: 14px 22px;
-                border-radius: 10px;
-                margin-top: 12px;
-                margin-bottom: 20px;
-                box-shadow: 0 2px 6px rgba(18, 52, 84, 0.08);
-            ">
-
-                <div style="
-                    font-size: 30px;
-                    min-width: 35px;
-                ">
-                    🕒
-                </div>
-
-                <div>
-
-                    <div style="
-                        color: #45627D;
-                        font-size: 12px;
-                        font-weight: 700;
-                        letter-spacing: 0.8px;
-                        margin-bottom: 4px;
-                    ">
-                        ÚLTIMA ACTUALIZACIÓN DEL MRP
-                    </div>
-
-                    <div style="
-                        color: #123454;
-                        font-size: 19px;
-                        font-weight: 700;
-                    ">
-                        {fecha_actualizacion}
-                    </div>
-
-                </div>
-
-            </div>
+<div style="display:flex; align-items:center; gap:16px; background:linear-gradient(110deg,#E4EFF9,#F0F6FC); border-left:5px solid #24669A; padding:16px 22px; border-radius:10px; margin-top:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(18,52,84,0.08);">
+    <div style="font-size:30px; min-width:35px;">🕒</div>
+    <div>
+        <div style="color:#45627D; font-size:13px; font-weight:700; letter-spacing:0.8px; margin-bottom:5px;">
+            ÚLTIMA ACTUALIZACIÓN DEL MRP
+        </div>
+        <div style="color:#123454; font-size:20px; font-weight:700;">
+            {fecha_actualizacion}
+        </div>
+    </div>
+</div>
             """,
             unsafe_allow_html=True
         )
 
     else:
-
-        st.warning(
-            "No fue posible obtener la fecha de actualización del MRP."
-        )
+        st.warning("No fue posible obtener la fecha de actualización del MRP.")
 
 except Exception:
-
-    st.warning(
-        "Fecha de actualización del MRP no disponible."
-    )
-
+    st.warning("Fecha de actualización del MRP no disponible.")
 
 # -----------------------------------------------------
 # 4.2 BOTÓN DE ACTUALIZACIÓN
