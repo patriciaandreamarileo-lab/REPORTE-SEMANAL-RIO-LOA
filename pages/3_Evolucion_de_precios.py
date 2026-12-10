@@ -6,7 +6,12 @@ import unicodedata
 from io import BytesIO
 
 from modules.navegacion import configurar_navegacion
-from modules.github_storage import descargar_archivo_github
+from modules.github_storage import (
+    descargar_archivo_github,
+    obtener_fecha_actualizacion_github,
+    RUTA_PRECIOS,
+    RUTA_MRP
+)
 
 
 # =====================================================
@@ -21,9 +26,6 @@ st.set_page_config(
 )
 
 configurar_navegacion()
-
-RUTA_PRECIOS = "data/PRECIOS/precios_rio_loa.xlsx"
-RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
 
 CENTRO_RIO_LOA = "E024"
 
@@ -346,7 +348,10 @@ with col_actualizar:
         use_container_width=True
     ):
 
-        st.cache_data.clear()
+        cargar_precios.clear()
+        cargar_maestros_mrp.clear()
+        obtener_fecha_actualizacion_github.clear()
+
         st.rerun()
 
 
@@ -665,6 +670,49 @@ st.markdown(
     '</div>',
     unsafe_allow_html=True
 )
+
+
+# =====================================================
+# 14.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DE PRECIOS
+# =====================================================
+
+try:
+
+    fecha_actualizacion = obtener_fecha_actualizacion_github(
+        RUTA_PRECIOS
+    )
+
+    if fecha_actualizacion:
+
+        st.markdown(
+            f"""
+<div style="display:flex; align-items:center; gap:16px; background:linear-gradient(110deg,#E4EFF9,#F0F6FC); border-left:5px solid #24669A; padding:16px 22px; border-radius:10px; margin-top:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(18,52,84,0.08);">
+    <div style="font-size:30px; min-width:35px;">🕒</div>
+    <div>
+        <div style="color:#45627D; font-size:13px; font-weight:700; letter-spacing:0.8px; margin-bottom:5px;">
+            ÚLTIMA ACTUALIZACIÓN DE PRECIOS
+        </div>
+        <div style="color:#123454; font-size:20px; font-weight:700;">
+            {fecha_actualizacion}
+        </div>
+    </div>
+</div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    else:
+
+        st.warning(
+            "No fue posible obtener la fecha de actualización del archivo de precios."
+        )
+
+except Exception:
+
+    st.warning(
+        "Fecha de actualización de precios no disponible."
+    )
+
 
 encabezado = (
     '<div style="'
@@ -1146,6 +1194,7 @@ st.dataframe(
     use_container_width=True,
     hide_index=True
 )
+
 
 # =====================================================
 # 22. PROVEEDORES SIN COINCIDENCIA
