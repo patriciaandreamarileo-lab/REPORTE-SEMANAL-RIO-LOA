@@ -4,6 +4,10 @@ import plotly.express as px
 
 from modules.navegacion import configurar_navegacion
 from modules.mrp_reader import cargar_mrp
+from modules.github_storage import (
+    obtener_fecha_actualizacion_github,
+    RUTA_MRP
+)
 
 
 # =====================================================
@@ -137,6 +141,21 @@ st.markdown(
     "de materias primas de Río Loa."
 )
 
+# Fecha de última actualización del MRP en GitHub
+try:
+    fecha_actualizacion = obtener_fecha_actualizacion_github(RUTA_MRP)
+
+    if fecha_actualizacion:
+        st.caption(
+            f"🕒 Última actualización del MRP: {fecha_actualizacion}"
+        )
+    else:
+        st.caption("🕒 No fue posible obtener la fecha de actualización del MRP.")
+
+except Exception:
+    st.caption("🕒 Fecha de actualización del MRP no disponible.")
+
+
 col_actualizar, col_estado = st.columns([1, 3])
 
 with col_actualizar:
@@ -147,6 +166,7 @@ with col_actualizar:
     ):
 
         cargar_mrp.clear()
+        obtener_fecha_actualizacion_github.clear()
         st.cache_data.clear()
         st.rerun()
 
@@ -293,37 +313,36 @@ datos_activos["NS"] = (
 )
 
 
-
 # =====================================================
 # 9. ENCABEZADO DE RÍO LOA
 # =====================================================
 
 st.markdown(
     """
-<div style="
-    background: linear-gradient(110deg, #123454, #24669A);
-    padding: 28px;
-    border-radius: 14px;
-    margin-bottom: 20px;
-    color: white;
-">
-<div style="
-    font-size: 13px;
-    font-weight: bold;
-    letter-spacing: 2px;
-    color: #DCEAF7;
-">ANÁLISIS INDIVIDUAL</div>
-<h2 style="
-    color: white;
-    font-size: 30px;
-    margin-top: 10px;
-    margin-bottom: 5px;
-">RÍO LOA</h2>
-<p style="
-    color: #DCEAF7;
-    margin: 0;
-">Calama | Enaex Chile | Centro E024</p>
-</div>
+    <div style="
+        background: linear-gradient(110deg, #123454, #24669A);
+        padding: 28px;
+        border-radius: 14px;
+        margin-bottom: 20px;
+        color: white;
+    ">
+    <div style="
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 2px;
+        color: #DCEAF7;
+    ">ANÁLISIS INDIVIDUAL</div>
+    <h2 style="
+        color: white;
+        font-size: 30px;
+        margin-top: 10px;
+        margin-bottom: 5px;
+    ">RÍO LOA</h2>
+    <p style="
+        color: #DCEAF7;
+        margin: 0;
+    ">Calama | Enaex Chile | Centro E024</p>
+    </div>
     """,
     unsafe_allow_html=True
 )
