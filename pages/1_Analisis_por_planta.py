@@ -1,3 +1,4 @@
+
 import pandas as pd
 import streamlit as st
 import plotly.express as px
@@ -142,14 +143,15 @@ st.markdown(
 )
 
 
-
 # -----------------------------------------------------
 # 4.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL MRP
 # -----------------------------------------------------
 
 try:
 
-    fecha_actualizacion = obtener_fecha_actualizacion_github(RUTA_MRP)
+    fecha_actualizacion = obtener_fecha_actualizacion_github(
+        RUTA_MRP
+    )
 
     if fecha_actualizacion:
 
@@ -171,10 +173,17 @@ try:
         )
 
     else:
-        st.warning("No fue posible obtener la fecha de actualización del MRP.")
+
+        st.warning(
+            "No fue posible obtener la fecha de actualización del MRP."
+        )
 
 except Exception:
-    st.warning("Fecha de actualización del MRP no disponible.")
+
+    st.warning(
+        "Fecha de actualización del MRP no disponible."
+    )
+
 
 # -----------------------------------------------------
 # 4.2 BOTÓN DE ACTUALIZACIÓN
@@ -218,7 +227,9 @@ COLUMNAS_NECESARIAS = [
     "Centro",
     "Material",
     "Descripción del material",
+    "UM",
     "MMPP Activa",
+    "Riesgo MMPP",
     "NS",
     "NS Corregido",
     "Consumo X̄",
@@ -285,7 +296,7 @@ datos_rio_loa["MMPP Activa"] = (
 
 datos_activos = datos_rio_loa[
     datos_rio_loa["MMPP Activa"].isin(
-        ["SI", "SÍ", "YES", "1"]
+        ["SI", "SÍ"]
     )
 ].copy()
 
@@ -311,6 +322,7 @@ if datos_activos.empty:
 # =====================================================
 
 COLUMNAS_NUMERICAS = [
+    "Riesgo MMPP",
     "Consumo X̄",
     "Stock Actual",
     "Stock Óptimo",
@@ -326,7 +338,8 @@ datos_activos = convertir_numerico(
     COLUMNAS_NUMERICAS
 )
 
-# Limpiar clasificación del nivel de servicio
+
+# Normalizar clasificación del nivel de servicio
 
 datos_activos["NS Corregido"] = (
     normalizar_texto(datos_activos["NS Corregido"])
@@ -385,16 +398,10 @@ col_grafico, col_resumen = st.columns(
 
 
 # -----------------------------------------------------
-# 10.1 CLASIFICACIÓN
+# 10.1 CLASIFICACIÓN DE MATERIAS PRIMAS
 # -----------------------------------------------------
 
-clasificaciones = (
-    datos_activos["NS Corregido"]
-    .fillna("")
-    .astype(str)
-    .str.strip()
-    .str.upper()
-)
+clasificaciones = datos_activos["NS Corregido"]
 
 conteo = (
     clasificaciones[
@@ -408,22 +415,48 @@ total_clasificados = int(conteo.sum())
 
 
 # -----------------------------------------------------
-# 10.2 NIVEL DE SERVICIO
+# 10.2 CÁLCULO DEL NIVEL DE SERVICIO
+#     FÓRMULA ORIGINAL DE EXCEL PARA E024
 # -----------------------------------------------------
 
-if total_clasificados > 0:
+# Riesgo de materias primas según clasificación
+
+riesgo_eb = datos_activos.loc[
+    datos_activos["NS Corregido"] == "EB",
+    "Riesgo MMPP"
+].sum()
+
+riesgo_sb = datos_activos.loc[
+    datos_activos["NS Corregido"] == "SB",
+    "Riesgo MMPP"
+].sum()
+
+riesgo_bb = datos_activos.loc[
+    datos_activos["NS Corregido"] == "BB",
+    "Riesgo MMPP"
+].sum()
+
+
+# Aplicación de la fórmula:
+# (Riesgo EB + 0.5 * Riesgo SB)
+# / (Riesgo BB + Riesgo EB + Riesgo SB) * 100
+
+riesgo_total = (
+    riesgo_eb
+    + riesgo_sb
+    + riesgo_bb
+)
+
+if riesgo_total > 0:
 
     nivel_servicio = (
-        (
-            conteo["EB"]
-            + conteo["SB"] * 0.5
-        )
-        / total_clasificados
+        (riesgo_eb + 0.5 * riesgo_sb)
+        / riesgo_total
     ) * 100
 
 else:
 
-    nivel_servicio = 0
+    nivel_servicio = 0.0
 
 
 # -----------------------------------------------------
