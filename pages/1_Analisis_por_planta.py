@@ -141,20 +141,84 @@ st.markdown(
     "de materias primas de Río Loa."
 )
 
-# Fecha de última actualización del MRP en GitHub
+
+# -----------------------------------------------------
+# 4.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL MRP
+# -----------------------------------------------------
+
 try:
-    fecha_actualizacion = obtener_fecha_actualizacion_github(RUTA_MRP)
+
+    fecha_actualizacion = obtener_fecha_actualizacion_github(
+        RUTA_MRP
+    )
 
     if fecha_actualizacion:
-        st.caption(
-            f"🕒 Última actualización del MRP: {fecha_actualizacion}"
+
+        st.markdown(
+            f"""
+            <div style="
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                background: linear-gradient(110deg, #E4EFF9, #F0F6FC);
+                border-left: 5px solid #24669A;
+                padding: 14px 22px;
+                border-radius: 10px;
+                margin-top: 12px;
+                margin-bottom: 20px;
+                box-shadow: 0 2px 6px rgba(18, 52, 84, 0.08);
+            ">
+
+                <div style="
+                    font-size: 30px;
+                    min-width: 35px;
+                ">
+                    🕒
+                </div>
+
+                <div>
+
+                    <div style="
+                        color: #45627D;
+                        font-size: 12px;
+                        font-weight: 700;
+                        letter-spacing: 0.8px;
+                        margin-bottom: 4px;
+                    ">
+                        ÚLTIMA ACTUALIZACIÓN DEL MRP
+                    </div>
+
+                    <div style="
+                        color: #123454;
+                        font-size: 19px;
+                        font-weight: 700;
+                    ">
+                        {fecha_actualizacion}
+                    </div>
+
+                </div>
+
+            </div>
+            """,
+            unsafe_allow_html=True
         )
+
     else:
-        st.caption("🕒 No fue posible obtener la fecha de actualización del MRP.")
+
+        st.warning(
+            "No fue posible obtener la fecha de actualización del MRP."
+        )
 
 except Exception:
-    st.caption("🕒 Fecha de actualización del MRP no disponible.")
 
+    st.warning(
+        "Fecha de actualización del MRP no disponible."
+    )
+
+
+# -----------------------------------------------------
+# 4.2 BOTÓN DE ACTUALIZACIÓN
+# -----------------------------------------------------
 
 col_actualizar, col_estado = st.columns([1, 3])
 
