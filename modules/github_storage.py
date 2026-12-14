@@ -53,9 +53,6 @@ def construir_url(ruta):
 # =========================================================
 
 def descargar_archivo_github(ruta):
-    """
-    Descarga archivos desde GitHub y devuelve bytes.
-    """
 
     _, _, rama = obtener_configuracion()
 
@@ -80,8 +77,6 @@ def descargar_archivo_github(ruta):
 
     datos = respuesta.json()
 
-    # Caso 1: GitHub entrega el archivo en Base64
-
     if (
         datos.get("encoding") == "base64"
         and datos.get("content")
@@ -93,8 +88,6 @@ def descargar_archivo_github(ruta):
 
         if archivo_bytes:
             return archivo_bytes
-
-    # Caso 2: archivos grandes
 
     download_url = datos.get("download_url")
 
@@ -133,14 +126,10 @@ def descargar_archivo_github(ruta):
 
 
 # =========================================================
-# 3. SUBIR O ACTUALIZAR ARCHIVOS EN GITHUB
+# 3. CONVERTIR ARCHIVOS A BYTES
 # =========================================================
 
 def convertir_a_bytes(contenido):
-    """
-    Convierte archivos de Streamlit y otros objetos
-    compatibles a bytes.
-    """
 
     if isinstance(contenido, bytes):
         return contenido
@@ -173,14 +162,15 @@ def convertir_a_bytes(contenido):
     )
 
 
+# =========================================================
+# 4. SUBIR O ACTUALIZAR ARCHIVOS EN GITHUB
+# =========================================================
+
 def subir_archivo_github(
     ruta,
     contenido,
     mensaje="Actualización desde dashboard"
 ):
-    """
-    Sube un archivo nuevo o reemplaza uno existente.
-    """
 
     _, _, rama = obtener_configuracion()
 
@@ -212,8 +202,6 @@ def subir_archivo_github(
 
     headers = obtener_headers()
 
-    # Consultar si el archivo ya existe
-
     respuesta_actual = requests.get(
         url,
         headers=headers,
@@ -234,8 +222,6 @@ def subir_archivo_github(
             f"{respuesta_actual.status_code} - "
             f"{respuesta_actual.text}"
         )
-
-    # Convertir contenido a Base64
 
     contenido_base64 = base64.b64encode(
         contenido
@@ -265,29 +251,21 @@ def subir_archivo_github(
             f"{respuesta.text}"
         )
 
-    # Limpiar caché de fechas para reflejar la nueva carga.
+    # IMPORTANTE:
+    # Limpiar todas las cachés después de guardar un archivo.
+    # Esto obliga a las páginas a consultar nuevamente GitHub.
 
-    obtener_fecha_actualizacion_github.clear()
+    st.cache_data.clear()
 
     return True
 
 
 # =========================================================
-# 4. OBTENER FECHA DE ÚLTIMA ACTUALIZACIÓN
+# 5. OBTENER FECHA DE ÚLTIMA ACTUALIZACIÓN
 # =========================================================
 
 @st.cache_data(ttl=300)
 def obtener_fecha_actualizacion_github(ruta):
-    """
-    Consulta el último commit que modificó un archivo
-    específico en GitHub.
-
-    Devuelve la fecha y hora en horario de Chile,
-    con formato DD/MM/AAAA HH:MM.
-
-    Si el archivo no existe o no tiene historial,
-    devuelve None.
-    """
 
     _, repositorio, rama = obtener_configuracion()
 
@@ -353,7 +331,7 @@ def obtener_fecha_actualizacion_github(ruta):
 
 
 # =========================================================
-# 5. VERIFICAR CONEXIÓN CON GITHUB
+# 6. VERIFICAR CONEXIÓN CON GITHUB
 # =========================================================
 
 def verificar_conexion_github():
@@ -388,7 +366,7 @@ def verificar_conexion_github():
 
 
 # =========================================================
-# 6. RUTAS DE ARCHIVOS DE RÍO LOA
+# 7. RUTAS DE ARCHIVOS DE RÍO LOA
 # =========================================================
 
 RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
