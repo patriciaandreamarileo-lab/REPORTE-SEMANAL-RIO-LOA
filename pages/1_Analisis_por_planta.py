@@ -1,4 +1,3 @@
-
 import pandas as pd
 import streamlit as st
 import plotly.express as px
@@ -92,6 +91,38 @@ def normalizar_texto(serie):
     )
 
 
+def convertir_numero_chileno(valor):
+
+    if pd.isna(valor):
+        return 0.0
+
+    if isinstance(valor, (int, float)):
+        return float(valor)
+
+    texto = str(valor).strip()
+
+    if texto in ["", "-", "—", "None"]:
+        return 0.0
+
+    texto = texto.replace(" ", "")
+
+    # Formato chileno: 1.234,56
+
+    if "," in texto and "." in texto:
+
+        texto = texto.replace(".", "").replace(",", ".")
+
+    elif "," in texto:
+
+        texto = texto.replace(",", ".")
+
+    try:
+        return float(texto)
+
+    except (ValueError, TypeError):
+        return 0.0
+
+
 def convertir_numerico(df, columnas):
 
     df = df.copy()
@@ -100,13 +131,8 @@ def convertir_numerico(df, columnas):
 
         if columna in df.columns:
 
-            df[columna] = pd.to_numeric(
-                df[columna]
-                .astype(str)
-                .str.replace(",", ".", regex=False)
-                .str.replace("%", "", regex=False)
-                .str.replace(r"[^\d.\-]", "", regex=True),
-                errors="coerce"
+            df[columna] = df[columna].apply(
+                convertir_numero_chileno
             )
 
     return df
@@ -121,7 +147,11 @@ def mostrar_tabla(df, columnas):
     ]
 
     if df.empty:
-        st.info("No hay registros disponibles para mostrar.")
+
+        st.info(
+            "No hay registros disponibles para mostrar."
+        )
+
         return
 
     st.dataframe(
@@ -132,7 +162,7 @@ def mostrar_tabla(df, columnas):
 
 
 # =====================================================
-# 4. CARGA DEL MRP DESDE GITHUB
+# 4. ENCABEZADO Y FECHA DE ACTUALIZACIÓN
 # =====================================================
 
 st.title("Análisis por planta")
@@ -142,10 +172,6 @@ st.markdown(
     "de materias primas de Río Loa."
 )
 
-
-# -----------------------------------------------------
-# 4.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL MRP
-# -----------------------------------------------------
 
 try:
 
@@ -157,13 +183,13 @@ try:
 
         st.markdown(
             f"""
-<div style="display:flex; align-items:center; gap:16px; background:linear-gradient(110deg,#E4EFF9,#F0F6FC); border-left:5px solid #24669A; padding:16px 22px; border-radius:10px; margin-top:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(18,52,84,0.08);">
-    <div style="font-size:30px; min-width:35px;">🕒</div>
+<div style="display:flex;align-items:center;gap:16px;background:linear-gradient(110deg,#E4EFF9,#F0F6FC);border-left:5px solid #24669A;padding:16px 22px;border-radius:10px;margin-top:12px;margin-bottom:20px;box-shadow:0 2px 6px rgba(18,52,84,0.08);">
+    <div style="font-size:30px;min-width:35px;">🕒</div>
     <div>
-        <div style="color:#45627D; font-size:13px; font-weight:700; letter-spacing:0.8px; margin-bottom:5px;">
+        <div style="color:#45627D;font-size:13px;font-weight:700;letter-spacing:0.8px;margin-bottom:5px;">
             ÚLTIMA ACTUALIZACIÓN DEL MRP
         </div>
-        <div style="color:#123454; font-size:20px; font-weight:700;">
+        <div style="color:#123454;font-size:20px;font-weight:700;">
             {fecha_actualizacion}
         </div>
     </div>
@@ -178,31 +204,31 @@ try:
             "No fue posible obtener la fecha de actualización del MRP."
         )
 
-except Exception:
+except Exception as error:
 
     st.warning(
-        "Fecha de actualización del MRP no disponible."
+        f"Fecha de actualización del MRP no disponible: {error}"
     )
 
 
-# -----------------------------------------------------
-# 4.2 BOTÓN DE ACTUALIZACIÓN
-# -----------------------------------------------------
+# =====================================================
+# 5. ACTUALIZACIÓN MANUAL
+# =====================================================
 
-col_actualizar, col_estado = st.columns([1, 3])
+if st.button(
+    "🔄 Actualizar datos",
+    use_container_width=False
+):
 
-with col_actualizar:
+    cargar_mrp.clear()
+    st.cache_data.clear()
 
-    if st.button(
-        "🔄 Actualizar datos",
-        use_container_width=True
-    ):
+    st.rerun()
 
-        cargar_mrp.clear()
-        obtener_fecha_actualizacion_github.clear()
-        st.cache_data.clear()
-        st.rerun()
 
+# =====================================================
+# 6. CARGA DEL MRP
+# =====================================================
 
 try:
 
@@ -220,7 +246,7 @@ except Exception as error:
 
 
 # =====================================================
-# 5. VALIDACIÓN DE COLUMNAS
+# 7. VALIDACIÓN DE COLUMNAS
 # =====================================================
 
 COLUMNAS_NECESARIAS = [
@@ -230,7 +256,6 @@ COLUMNAS_NECESARIAS = [
     "UM",
     "MMPP Activa",
     "Riesgo MMPP",
-    "NS",
     "NS Corregido",
     "Consumo X̄",
     "Stock Actual",
@@ -258,40 +283,34 @@ if faltantes:
 
 
 # =====================================================
-# 6. FILTRAR RÍO LOA (E024)
+# 8. FILTRAR RÍO LOA
 # =====================================================
 
 datos_mrp = datos_mrp.copy()
 
-datos_mrp["Centro"] = (
+datos_mrp["Centro"] = normalizar_texto(
     datos_mrp["Centro"]
-    .fillna("")
-    .astype(str)
-    .str.strip()
-    .str.upper()
 )
 
 datos_rio_loa = datos_mrp[
     datos_mrp["Centro"] == CENTRO_RIO_LOA
 ].copy()
 
-
 if datos_rio_loa.empty:
 
     st.warning(
-        "No se encontraron materias primas del centro E024 "
-        "en el archivo MRP."
+        "No se encontraron materias primas del centro E024."
     )
 
     st.stop()
 
 
 # =====================================================
-# 7. FILTRAR MATERIAS PRIMAS ACTIVAS
+# 9. FILTRAR MATERIAS PRIMAS ACTIVAS
 # =====================================================
 
-datos_rio_loa["MMPP Activa"] = (
-    normalizar_texto(datos_rio_loa["MMPP Activa"])
+datos_rio_loa["MMPP Activa"] = normalizar_texto(
+    datos_rio_loa["MMPP Activa"]
 )
 
 datos_activos = datos_rio_loa[
@@ -300,25 +319,18 @@ datos_activos = datos_rio_loa[
     )
 ].copy()
 
-
 if datos_activos.empty:
 
     st.warning(
-        "Se encontraron registros E024, pero no se "
-        "identificaron materias primas activas. "
-        "Revisa la columna MMPP Activa."
-    )
-
-    st.write(
-        "Valores encontrados:",
-        datos_rio_loa["MMPP Activa"].value_counts()
+        "No se identificaron materias primas activas "
+        "para el centro E024."
     )
 
     st.stop()
 
 
 # =====================================================
-# 8. CONVERSIÓN DE COLUMNAS NUMÉRICAS
+# 10. CONVERSIÓN DE COLUMNAS NUMÉRICAS
 # =====================================================
 
 COLUMNAS_NUMERICAS = [
@@ -338,114 +350,101 @@ datos_activos = convertir_numerico(
     COLUMNAS_NUMERICAS
 )
 
-
-# Normalizar clasificación del nivel de servicio
-
-datos_activos["NS Corregido"] = (
-    normalizar_texto(datos_activos["NS Corregido"])
-)
-
-datos_activos["NS"] = (
-    normalizar_texto(datos_activos["NS"])
+datos_activos["NS Corregido"] = normalizar_texto(
+    datos_activos["NS Corregido"]
 )
 
 
 # =====================================================
-# 9. ENCABEZADO DE RÍO LOA
+# 11. ENCABEZADO DE RÍO LOA
 # =====================================================
 
 st.markdown(
     """
-    <div style="
-        background: linear-gradient(110deg, #123454, #24669A);
-        padding: 28px;
-        border-radius: 14px;
-        margin-bottom: 20px;
-        color: white;
-    ">
-    <div style="
-        font-size: 13px;
-        font-weight: bold;
-        letter-spacing: 2px;
-        color: #DCEAF7;
-    ">ANÁLISIS INDIVIDUAL</div>
-    <h2 style="
-        color: white;
-        font-size: 30px;
-        margin-top: 10px;
-        margin-bottom: 5px;
-    ">RÍO LOA</h2>
-    <p style="
-        color: #DCEAF7;
-        margin: 0;
-    ">Calama | Enaex Chile | Centro E024</p>
+<div style="background:linear-gradient(110deg,#123454,#24669A);padding:28px;border-radius:14px;margin-bottom:20px;color:white;">
+    <div style="font-size:13px;font-weight:bold;letter-spacing:2px;color:#DCEAF7;">
+        ANÁLISIS INDIVIDUAL
     </div>
+    <h2 style="color:white;font-size:30px;margin-top:10px;margin-bottom:5px;">
+        RÍO LOA
+    </h2>
+    <p style="color:#DCEAF7;margin:0;">
+        Calama | Enaex Chile | Centro E024
+    </p>
+</div>
     """,
     unsafe_allow_html=True
 )
 
 
 # =====================================================
-# 10. DISTRIBUCIÓN DEL NIVEL DE SERVICIO
+# 12. CÁLCULO DEL NIVEL DE SERVICIO
+#     FÓRMULA EXACTA DE EXCEL
 # =====================================================
 
-st.divider()
+# La fórmula original utiliza:
+# Centro = E024
+# MMPP Activa = Si
+# NS Corregido = EB, SB o BB
+# Riesgo MMPP como ponderador
 
-col_grafico, col_resumen = st.columns(
-    [1, 1],
-    gap="medium"
+datos_ns = datos_mrp.copy()
+
+datos_ns["Centro"] = normalizar_texto(
+    datos_ns["Centro"]
 )
 
-
-# -----------------------------------------------------
-# 10.1 CLASIFICACIÓN DE MATERIAS PRIMAS
-# -----------------------------------------------------
-
-clasificaciones = datos_activos["NS Corregido"]
-
-conteo = (
-    clasificaciones[
-        clasificaciones.isin(["BB", "EB", "SB"])
-    ]
-    .value_counts()
-    .reindex(["EB", "SB", "BB"], fill_value=0)
+datos_ns["MMPP Activa"] = normalizar_texto(
+    datos_ns["MMPP Activa"]
 )
 
-total_clasificados = int(conteo.sum())
+datos_ns["NS Corregido"] = normalizar_texto(
+    datos_ns["NS Corregido"]
+)
+
+datos_ns = datos_ns[
+    (datos_ns["Centro"] == CENTRO_RIO_LOA)
+    & (datos_ns["MMPP Activa"].isin(["SI", "SÍ"]))
+    & (
+        datos_ns["NS Corregido"].isin(
+            ["EB", "SB", "BB"]
+        )
+    )
+].copy()
+
+datos_ns["Riesgo MMPP"] = datos_ns[
+    "Riesgo MMPP"
+].apply(convertir_numero_chileno)
 
 
-# -----------------------------------------------------
-# 10.2 CÁLCULO DEL NIVEL DE SERVICIO
-#     FÓRMULA ORIGINAL DE EXCEL PARA E024
-# -----------------------------------------------------
+# Sumas de riesgos
 
-# Riesgo de materias primas según clasificación
-
-riesgo_eb = datos_activos.loc[
-    datos_activos["NS Corregido"] == "EB",
+riesgo_eb = datos_ns.loc[
+    datos_ns["NS Corregido"] == "EB",
     "Riesgo MMPP"
 ].sum()
 
-riesgo_sb = datos_activos.loc[
-    datos_activos["NS Corregido"] == "SB",
+riesgo_sb = datos_ns.loc[
+    datos_ns["NS Corregido"] == "SB",
     "Riesgo MMPP"
 ].sum()
 
-riesgo_bb = datos_activos.loc[
-    datos_activos["NS Corregido"] == "BB",
+riesgo_bb = datos_ns.loc[
+    datos_ns["NS Corregido"] == "BB",
     "Riesgo MMPP"
 ].sum()
 
 
-# Aplicación de la fórmula:
-# (Riesgo EB + 0.5 * Riesgo SB)
-# / (Riesgo BB + Riesgo EB + Riesgo SB) * 100
+# Denominador
 
 riesgo_total = (
     riesgo_eb
     + riesgo_sb
     + riesgo_bb
 )
+
+
+# Fórmula original
 
 if riesgo_total > 0:
 
@@ -459,9 +458,23 @@ else:
     nivel_servicio = 0.0
 
 
-# -----------------------------------------------------
-# 10.3 COBERTURA
-# -----------------------------------------------------
+# Distribución para el gráfico
+
+conteo = (
+    datos_ns["NS Corregido"]
+    .value_counts()
+    .reindex(
+        ["EB", "SB", "BB"],
+        fill_value=0
+    )
+)
+
+total_clasificados = int(conteo.sum())
+
+
+# =====================================================
+# 13. COBERTURA Y ALERTAS
+# =====================================================
 
 cobertura_dias = pd.to_numeric(
     datos_activos["Cobertura a [Días]"],
@@ -476,13 +489,27 @@ alertas = int(
 )
 
 
+# =====================================================
+# 14. GRÁFICO Y RESUMEN DE INVENTARIO
+# =====================================================
+
+st.divider()
+
+col_grafico, col_resumen = st.columns(
+    [1, 1],
+    gap="medium"
+)
+
+
 # -----------------------------------------------------
-# 10.4 GRÁFICO DE DONA
+# 14.1 GRÁFICO DE DONA
 # -----------------------------------------------------
 
 with col_grafico:
 
-    st.subheader("Distribución del nivel de servicio")
+    st.subheader(
+        "Distribución del nivel de servicio"
+    )
 
     grafico_df = pd.DataFrame({
         "Clasificación": ["EB", "SB", "BB"],
@@ -514,9 +541,7 @@ with col_grafico:
 
         fig.update_traces(
             textposition="inside",
-            texttemplate=(
-                "%{label}<br>%{percent:.1%}"
-            ),
+            texttemplate="%{label}<br>%{percent:.1%}",
             textfont_size=12,
             marker=dict(
                 line=dict(
@@ -540,28 +565,24 @@ with col_grafico:
                 y=0.5,
                 xanchor="left",
                 x=1
-            ),
-            showlegend=True
+            )
         )
 
         st.plotly_chart(
             fig,
             use_container_width=True,
-            config={
-                "displayModeBar": False
-            }
+            config={"displayModeBar": False}
         )
 
     else:
 
         st.info(
-            "No hay clasificaciones BB, EB o SB "
-            "para construir el gráfico."
+            "No hay clasificaciones EB, SB o BB para mostrar."
         )
 
 
 # -----------------------------------------------------
-# 10.5 RESUMEN DE INVENTARIO
+# 14.2 RESUMEN DE INVENTARIO
 # -----------------------------------------------------
 
 with col_resumen:
@@ -591,7 +612,61 @@ with col_resumen:
 
 
 # =====================================================
-# 11. CINCO MATERIAS PRIMAS CON MENOR STOCK
+# 15. DESGLOSE DEL CÁLCULO DEL NIVEL DE SERVICIO
+# =====================================================
+
+with st.expander(
+    "Ver detalle del cálculo del nivel de servicio"
+):
+
+    st.markdown(
+        "**Riesgo MMPP considerado en el cálculo**"
+    )
+
+    detalle_riesgos = pd.DataFrame({
+        "Clasificación": ["EB", "SB", "BB"],
+        "Cantidad de materiales": [
+            int(conteo["EB"]),
+            int(conteo["SB"]),
+            int(conteo["BB"])
+        ],
+        "Riesgo MMPP": [
+            riesgo_eb,
+            riesgo_sb,
+            riesgo_bb
+        ]
+    })
+
+    st.dataframe(
+        detalle_riesgos,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    col_a, col_b = st.columns(2)
+
+    with col_a:
+
+        st.metric(
+            "Riesgo total",
+            f"{riesgo_total:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        )
+
+    with col_b:
+
+        st.metric(
+            "Nivel de servicio exacto",
+            f"{nivel_servicio:.2f}%".replace(".", ",")
+        )
+
+    st.caption(
+        "Fórmula: (Riesgo EB + 0,5 × Riesgo SB) "
+        "/ (Riesgo EB + Riesgo SB + Riesgo BB) × 100."
+    )
+
+
+# =====================================================
+# 16. CINCO MATERIAS PRIMAS CON MENOR STOCK
 # =====================================================
 
 st.divider()
@@ -627,7 +702,7 @@ mostrar_tabla(
 
 
 # =====================================================
-# 12. CINCO MATERIAS PRIMAS CON MENOR CONSUMO
+# 17. MATERIAS PRIMAS CON MENOR CONSUMO
 #     Y MAYOR COBERTURA
 # =====================================================
 
@@ -675,8 +750,7 @@ mostrar_tabla(
 
 
 # =====================================================
-# 13. ALERTAS DE MATERIAS PRIMAS
-#     CON MENOS DE 10 DÍAS DE COBERTURA
+# 18. ALERTAS DE COBERTURA
 # =====================================================
 
 st.divider()
@@ -759,12 +833,14 @@ else:
 
 
 # =====================================================
-# 14. BUSCADOR INDIVIDUAL DE MATERIAS PRIMAS
+# 19. CONSULTA INDIVIDUAL DE MATERIAS PRIMAS
 # =====================================================
 
 st.divider()
 
-st.subheader("Consulta individual de materias primas")
+st.subheader(
+    "Consulta individual de materias primas"
+)
 
 materiales_disponibles = sorted(
     datos_activos["Material"]
@@ -834,23 +910,18 @@ if materiales_disponibles:
 
 
 # =====================================================
-# 15. PIE DE PÁGINA
+# 20. PIE DE PÁGINA
 # =====================================================
 
 st.divider()
 
 st.markdown(
     """
-    <div style="
-        text-align:center;
-        color:#8492A6;
-        font-size:12px;
-        padding:15px;
-    ">
-        ENAEX CHILE | RÍO LOA | CENTRO E024
-        <br>
-        Dashboard de gestión de materias primas
-    </div>
+<div style="text-align:center;color:#8492A6;font-size:12px;padding:15px;">
+    ENAEX CHILE | RÍO LOA | CENTRO E024
+    <br>
+    Dashboard de gestión de materias primas
+</div>
     """,
     unsafe_allow_html=True
 )
