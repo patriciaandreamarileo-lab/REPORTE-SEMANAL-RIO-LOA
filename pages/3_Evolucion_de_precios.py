@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import unicodedata
+import re
 
 from io import BytesIO
 
@@ -36,7 +37,6 @@ CENTRO_RIO_LOA = "E024"
 
 st.markdown("""
 <style>
-
 .stApp {
     background-color: #F4F7FB;
 }
@@ -46,7 +46,6 @@ st.markdown("""
     font-size: 16px;
     margin-bottom: 20px;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -148,6 +147,47 @@ def unir_codigos(valores):
     return " / ".join(sorted(codigos))
 
 
+def extraer_codigo_proveedor(valor):
+
+    """
+    Extrae el código numérico inicial de
+    Proveedor/Centro suministrador.
+    """
+
+    if pd.isna(valor):
+        return ""
+
+    texto = str(valor).strip()
+
+    coincidencia = re.match(r"^\s*(\d+)", texto)
+
+    if coincidencia:
+        return coincidencia.group(1)
+
+    return ""
+
+
+def extraer_nombre_proveedor(valor):
+
+    """
+    Extrae el nombre que aparece después del código
+    del proveedor en el Excel SAP.
+    """
+
+    if pd.isna(valor):
+        return ""
+
+    texto = str(valor).strip()
+
+    nombre = re.sub(
+        r"^\s*\d+\s*",
+        "",
+        texto
+    ).strip()
+
+    return nombre
+
+
 # =====================================================
 # 4. CARGAR ARCHIVO DE PRECIOS
 # =====================================================
@@ -155,12 +195,9 @@ def unir_codigos(valores):
 @st.cache_data(ttl=60)
 def cargar_precios():
 
-    contenido = descargar_archivo_github(
-        RUTA_PRECIOS
-    )
+    contenido = descargar_archivo_github(RUTA_PRECIOS)
 
     if contenido is None:
-
         raise Exception(
             "No se encontró el archivo de precios en GitHub."
         )
@@ -186,12 +223,9 @@ def cargar_precios():
 @st.cache_data(ttl=60)
 def cargar_maestros_mrp():
 
-    contenido = descargar_archivo_github(
-        RUTA_MRP
-    )
+    contenido = descargar_archivo_github(RUTA_MRP)
 
     if contenido is None:
-
         raise Exception(
             "No se encontró el archivo MRP en GitHub."
         )
@@ -205,7 +239,6 @@ def cargar_maestros_mrp():
 
     hoja_encontrada = None
     fila_encabezado = None
-
     columnas_encontradas = {}
 
     columnas_necesarias = [
@@ -249,7 +282,6 @@ def cargar_maestros_mrp():
             break
 
     if hoja_encontrada is None:
-
         raise Exception(
             "No se encontró en el MRP una hoja que contenga "
             "Acreedor, Proveedor, Material y "
@@ -386,19 +418,21 @@ if datos_originales.empty:
 
 
 # =====================================================
-# 8. VALIDAR COLUMNAS
+# 8. VALIDAR COLUMNAS DEL NUEVO EXCEL SAP
 # =====================================================
 
 columnas_requeridas = [
-    "Material",
+    "Fecha documento",
     "Centro",
-    "Clase de movimiento",
-    "Fecha contabiliz.",
-    "Pedido",
-    "Moneda",
-    "Impte.mon.local",
-    "Ctd.en UM entrada",
-    "Proveedor"
+    "Documento compras",
+    "Proveedor/Centro suministrador",
+    "Posición",
+    "Material",
+    "Texto breve",
+    "Cantidad de pedido",
+    "Unidad medida pedido",
+    "Precio neto",
+    "Moneda"
 ]
 
 faltantes = [
@@ -410,7 +444,7 @@ faltantes = [
 if faltantes:
 
     st.error(
-        "Faltan columnas necesarias en el Excel de precios: "
+        "Faltan columnas necesarias en el nuevo Excel SAP: "
         + ", ".join(faltantes)
     )
 
@@ -441,55 +475,83 @@ if datos.empty:
     st.stop()
 
 
+# -----------------------------------------------------
+# NORMALIZAR MATERIAL Y PROVEEDOR
+# -----------------------------------------------------
+
 datos["Material"] = (
     datos["Material"]
     .apply(normalizar_codigo)
 )
 
 datos["Codigo proveedor"] = (
-    datos["Proveedor"]
-    .apply(normalizar_codigo)
+    datos["Proveedor/Centro suministrador"]
+    .apply(extraer_codigo_proveedor)
+)
+
+datos["Proveedor Excel"] = (
+    datos["Proveedor/Centro suministrador"]
+    .apply(extraer_nombre_proveedor)
 )
 
 
-if "Descripción material" in datos.columns:
+# -----------------------------------------------------
+# DESCRIPCIÓN DEL MATERIAL
+# -----------------------------------------------------
 
-    datos["Descripción Excel"] = limpiar_texto(
-        datos["Descripción material"]
-    )
+datos["Descripción Excel"] = limpiar_texto(
+    datos["Texto breve"]
+)
 
-elif "Descripción del material" in datos.columns:
 
-    datos["Descripción Excel"] = limpiar_texto(
-        datos["Descripción del material"]
-    )
-
-else:
-
-    datos["Descripción Excel"] = ""
-
+# -----------------------------------------------------
+# ORDEN DE COMPRA Y POSICIÓN
+# -----------------------------------------------------
 
 datos["Pedido"] = limpiar_texto(
-    datos["Pedido"]
+    datos["Documento compras"]
 )
+
+datos["Posición"] = limpiar_texto(
+    datos["Posición"]
+)
+
+
+# -----------------------------------------------------
+# MONEDA
+# -----------------------------------------------------
 
 datos["Moneda"] = (
     limpiar_texto(datos["Moneda"])
     .str.upper()
 )
 
+
+# -----------------------------------------------------
+# FECHA DEL DOCUMENTO
+# -----------------------------------------------------
+
 datos["Fecha"] = pd.to_datetime(
-    datos["Fecha contabiliz."],
+    datos["Fecha documento"],
     errors="coerce",
     dayfirst=True
 )
 
+
+# -----------------------------------------------------
+# CANTIDAD, PRECIO Y UNIDAD DE MEDIDA
+# -----------------------------------------------------
+
 datos["Cantidad"] = convertir_numero(
-    datos["Ctd.en UM entrada"]
+    datos["Cantidad de pedido"]
 )
 
-datos["Importe"] = convertir_numero(
-    datos["Impte.mon.local"]
+datos["Precio unitario"] = convertir_numero(
+    datos["Precio neto"]
+)
+
+datos["Unidad medida"] = limpiar_texto(
+    datos["Unidad medida pedido"]
 )
 
 
@@ -512,18 +574,44 @@ datos = datos.merge(
 
 proveedores_sin_match = (
     datos.loc[
-        datos["Nombre proveedor"].isna(),
+        datos["Nombre proveedor"].isna()
+        & (datos["Codigo proveedor"] != ""),
         "Codigo proveedor"
     ]
     .drop_duplicates()
     .tolist()
 )
 
+
+# Si el proveedor no aparece en el MRP,
+# se utiliza el nombre disponible en el Excel SAP.
+
 datos["Nombre proveedor"] = (
-    datos["Nombre proveedor"].fillna(
-        datos["Codigo proveedor"].apply(
-            lambda x: f"Proveedor no encontrado ({x})"
-        )
+    datos["Nombre proveedor"]
+    .fillna("")
+    .astype(str)
+    .str.strip()
+)
+
+datos.loc[
+    datos["Nombre proveedor"] == "",
+    "Nombre proveedor"
+] = datos.loc[
+    datos["Nombre proveedor"] == "",
+    "Proveedor Excel"
+]
+
+datos.loc[
+    datos["Nombre proveedor"] == "",
+    "Nombre proveedor"
+] = datos.loc[
+    datos["Nombre proveedor"] == "",
+    "Codigo proveedor"
+].apply(
+    lambda x: (
+        f"Proveedor no encontrado ({x})"
+        if x
+        else "Proveedor no identificado"
     )
 )
 
@@ -563,57 +651,53 @@ datos = datos[
 ].copy()
 
 datos["Clave material"] = (
-    datos["Descripción"]
-    .apply(normalizar_material)
+    datos["Material"].apply(normalizar_codigo)
 )
 
 
 # =====================================================
-# 12. FILTRAR MOVIMIENTOS SAP
+# 12. LIMPIAR REGISTROS
 # =====================================================
-
-datos["Clase de movimiento"] = limpiar_texto(
-    datos["Clase de movimiento"]
-)
-
-datos = datos[
-    datos["Clase de movimiento"].isin(["101", "102"])
-].copy()
 
 datos = datos.dropna(
     subset=[
         "Material",
         "Fecha",
         "Cantidad",
-        "Importe"
+        "Precio unitario"
     ]
 )
 
 datos = datos[
-    (datos["Cantidad"] != 0)
-    & (datos["Importe"] != 0)
+    (datos["Material"] != "")
+    & (datos["Cantidad"] != 0)
+    & (datos["Precio unitario"] > 0)
+    & (datos["Pedido"] != "")
 ].copy()
 
 
 if datos.empty:
 
     st.warning(
-        "No existen movimientos válidos para analizar."
+        "No existen registros válidos para analizar "
+        "en el centro E024."
     )
 
     st.stop()
 
 
 # =====================================================
-# 13. CONSOLIDAR MATERIALES Y ÓRDENES DE COMPRA
+# 13. CONSOLIDAR ÓRDENES DE COMPRA
 # =====================================================
 
 agrupacion = [
     "Clave material",
     "Pedido",
+    "Posición",
     "Moneda",
     "Codigo proveedor",
-    "Nombre proveedor"
+    "Nombre proveedor",
+    "Unidad medida"
 ]
 
 datos_precios = (
@@ -625,16 +709,17 @@ datos_precios = (
     .agg(
         Fecha=("Fecha", "min"),
         Cantidad=("Cantidad", "sum"),
-        Importe=("Importe", "sum"),
+        Precio_unitario=("Precio unitario", "first"),
         Codigos_material=("Material", unir_codigos),
         Descripción=("Descripción", "first")
     )
     .reset_index()
 )
 
-datos_precios["Precio unitario"] = (
-    datos_precios["Importe"].abs()
-    / datos_precios["Cantidad"].abs()
+datos_precios = datos_precios.rename(
+    columns={
+        "Precio_unitario": "Precio unitario"
+    }
 )
 
 datos_precios = datos_precios[
@@ -673,7 +758,7 @@ st.markdown(
 
 
 # =====================================================
-# 14.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DE PRECIOS
+# 14.1 FECHA DE ÚLTIMA ACTUALIZACIÓN
 # =====================================================
 
 try:
@@ -686,17 +771,38 @@ try:
 
         st.markdown(
             f"""
-<div style="display:flex; align-items:center; gap:16px; background:linear-gradient(110deg,#E4EFF9,#F0F6FC); border-left:5px solid #24669A; padding:16px 22px; border-radius:10px; margin-top:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(18,52,84,0.08);">
-    <div style="font-size:30px; min-width:35px;">🕒</div>
-    <div>
-        <div style="color:#45627D; font-size:13px; font-weight:700; letter-spacing:0.8px; margin-bottom:5px;">
-            ÚLTIMA ACTUALIZACIÓN DE PRECIOS
-        </div>
-        <div style="color:#123454; font-size:20px; font-weight:700;">
-            {fecha_actualizacion}
-        </div>
-    </div>
-</div>
+            <div style="
+                display:flex;
+                align-items:center;
+                gap:16px;
+                background:linear-gradient(110deg,#E4EFF9,#F0F6FC);
+                border-left:5px solid #24669A;
+                padding:16px 22px;
+                border-radius:10px;
+                margin-top:12px;
+                margin-bottom:20px;
+                box-shadow:0 2px 6px rgba(18,52,84,0.08);
+            ">
+                <div style="font-size:30px; min-width:35px;">🕒</div>
+                <div>
+                    <div style="
+                        color:#45627D;
+                        font-size:13px;
+                        font-weight:700;
+                        letter-spacing:0.8px;
+                        margin-bottom:5px;
+                    ">
+                        ÚLTIMA ACTUALIZACIÓN DE PRECIOS
+                    </div>
+                    <div style="
+                        color:#123454;
+                        font-size:20px;
+                        font-weight:700;
+                    ">
+                        {fecha_actualizacion}
+                    </div>
+                </div>
+            </div>
             """,
             unsafe_allow_html=True
         )
@@ -704,7 +810,8 @@ try:
     else:
 
         st.warning(
-            "No fue posible obtener la fecha de actualización del archivo de precios."
+            "No fue posible obtener la fecha de actualización "
+            "del archivo de precios."
         )
 
 except Exception:
@@ -1056,7 +1163,9 @@ else:
     detalle_grafico["Detalle OC"] = (
         "OC: "
         + detalle_grafico["Pedido"].astype(str)
-        + "<br>Proveedor: "
+        + " | Posición: "
+        + detalle_grafico["Posición"].astype(str)
+        + " | Proveedor: "
         + detalle_grafico["Nombre proveedor"].astype(str)
     )
 
@@ -1072,13 +1181,16 @@ else:
             "Fecha": False,
             "Fecha de OC": True,
             "Pedido": True,
+            "Posición": True,
             "Nombre proveedor": True,
+            "Cantidad": True,
+            "Unidad medida": True,
             "Precio unitario": ":,.2f",
             "Moneda": True
         },
         labels={
-            "Fecha": "Fecha de la OC",
-            "Precio unitario": "Precio unitario",
+            "Fecha": "Fecha del documento",
+            "Precio unitario": "Precio neto",
             "Moneda": "Moneda"
         },
         color_discrete_map={
@@ -1113,14 +1225,14 @@ else:
     )
 
     figura.update_xaxes(
-        title_text="Fecha de la OC",
+        title_text="Fecha del documento",
         showgrid=True,
         gridcolor="#E2E8F0",
         tickformat="%d-%m-%Y"
     )
 
     figura.update_yaxes(
-        title_text="Precio unitario",
+        title_text="Precio neto",
         showgrid=True,
         gridcolor="#E2E8F0",
         tickformat=",.2f"
@@ -1150,7 +1262,10 @@ tabla_detalle = detalle[
         "Codigos_material",
         "Descripción",
         "Pedido",
+        "Posición",
         "Fecha",
+        "Cantidad",
+        "Unidad medida",
         "Precio unitario",
         "Moneda",
         "Nombre proveedor"
@@ -1162,28 +1277,35 @@ tabla_detalle = tabla_detalle.rename(
         "Codigos_material": "Código(s) de material",
         "Descripción": "Nombre del material",
         "Pedido": "N.º de OC",
-        "Fecha": "Fecha de OC (contabilización)",
-        "Precio unitario": "Precio unitario",
+        "Posición": "Posición OC",
+        "Fecha": "Fecha del documento",
+        "Cantidad": "Cantidad de pedido",
+        "Unidad medida": "Unidad de medida",
+        "Precio unitario": "Precio neto",
         "Moneda": "Moneda",
         "Nombre proveedor": "Proveedor"
     }
 )
 
 tabla_detalle = tabla_detalle.sort_values(
-    "Fecha de OC (contabilización)",
+    "Fecha del documento",
     ascending=True
 )
 
-tabla_detalle[
-    "Fecha de OC (contabilización)"
-] = (
-    tabla_detalle[
-        "Fecha de OC (contabilización)"
-    ].dt.strftime("%d-%m-%Y")
+tabla_detalle["Fecha del documento"] = (
+    tabla_detalle["Fecha del documento"]
+    .dt.strftime("%d-%m-%Y")
 )
 
-tabla_detalle["Precio unitario"] = (
-    tabla_detalle["Precio unitario"]
+tabla_detalle["Precio neto"] = (
+    tabla_detalle["Precio neto"]
+    .apply(
+        lambda x: formato_numero(x, 2)
+    )
+)
+
+tabla_detalle["Cantidad de pedido"] = (
+    tabla_detalle["Cantidad de pedido"]
     .apply(
         lambda x: formato_numero(x, 2)
     )
@@ -1197,7 +1319,7 @@ st.dataframe(
 
 
 # =====================================================
-# 22. PROVEEDORES SIN COINCIDENCIA
+# 21. PROVEEDORES SIN COINCIDENCIA
 # =====================================================
 
 if proveedores_sin_match:
@@ -1207,8 +1329,10 @@ if proveedores_sin_match:
     ):
 
         st.warning(
-            "Algunos códigos de proveedor del Excel de precios "
-            "no se encontraron en la columna Acreedor del MRP."
+            "Algunos códigos de proveedor del Excel SAP "
+            "no se encontraron en la columna Acreedor del MRP. "
+            "Para esos registros se muestra el nombre disponible "
+            "en el Excel SAP."
         )
 
         st.dataframe(
@@ -1222,7 +1346,7 @@ if proveedores_sin_match:
 
 
 # =====================================================
-# 23. PIE DE PÁGINA
+# 22. PIE DE PÁGINA
 # =====================================================
 
 st.markdown(
