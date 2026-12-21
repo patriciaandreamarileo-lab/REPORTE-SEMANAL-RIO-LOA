@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 
@@ -17,7 +16,7 @@ from modules.github_storage import (
 # =====================================================
 
 st.set_page_config(
-    page_title="Administración | Enaex",
+    page_title="Administración | Río Loa",
     page_icon="🔐",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -31,9 +30,7 @@ configurar_navegacion()
 # =====================================================
 
 RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
-
 RUTA_CONSUMO = "data/CONSUMO/consumo_rio_loa.xlsx"
-
 RUTA_PRECIOS = "data/PRECIOS/precios_rio_loa.xlsx"
 
 
@@ -43,7 +40,6 @@ RUTA_PRECIOS = "data/PRECIOS/precios_rio_loa.xlsx"
 
 st.markdown("""
 <style>
-
 .stApp {
     background-color: #F4F7FB;
 }
@@ -54,7 +50,6 @@ div[data-testid="stMetric"] {
     border-radius: 10px;
     border: 1px solid #E2E8F0;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -67,7 +62,7 @@ st.title("Administración")
 
 st.markdown(
     "Gestión y actualización de los archivos utilizados "
-    "en el dashboard de materias primas."
+    "en el dashboard de materias primas de Río Loa."
 )
 
 st.divider()
@@ -82,7 +77,6 @@ st.subheader("Acceso de administrador")
 if "admin_autorizado" not in st.session_state:
     st.session_state.admin_autorizado = False
 
-
 if not st.session_state.admin_autorizado:
 
     clave = st.text_input(
@@ -91,34 +85,24 @@ if not st.session_state.admin_autorizado:
         key="clave_administracion"
     )
 
-    if st.button(
-        "Ingresar",
-        use_container_width=True
-    ):
+    if st.button("Ingresar", use_container_width=True):
 
         try:
-
             clave_correcta = st.secrets["CLAVE_SUBIDA"]
 
         except Exception:
-
             st.error(
                 "No se encontró CLAVE_SUBIDA en los secretos "
                 "de Streamlit. Revisa su nombre y ubicación."
             )
-
             st.stop()
 
         if clave == clave_correcta:
-
             st.session_state.admin_autorizado = True
             st.rerun()
 
         else:
-
-            st.error(
-                "La contraseña ingresada es incorrecta."
-            )
+            st.error("La contraseña ingresada es incorrecta.")
 
     st.stop()
 
@@ -130,25 +114,18 @@ if not st.session_state.admin_autorizado:
 col_titulo, col_cerrar = st.columns([4, 1])
 
 with col_titulo:
-
     st.success("Acceso autorizado.")
 
 with col_cerrar:
-
-    if st.button(
-        "Cerrar sesión",
-        use_container_width=True
-    ):
-
+    if st.button("Cerrar sesión", use_container_width=True):
         st.session_state.admin_autorizado = False
         st.rerun()
-
 
 st.divider()
 
 
 # =====================================================
-# 7. FUNCIÓN PARA LEER EXCEL
+# 7. FUNCIONES PARA LEER EXCEL
 # =====================================================
 
 def obtener_bytes(archivo):
@@ -156,16 +133,12 @@ def obtener_bytes(archivo):
     contenido = archivo.getvalue()
 
     if not isinstance(contenido, bytes):
-
         raise TypeError(
             "No fue posible obtener el archivo en formato binario."
         )
 
     if not contenido:
-
-        raise ValueError(
-            "El archivo seleccionado está vacío."
-        )
+        raise ValueError("El archivo seleccionado está vacío.")
 
     return contenido
 
@@ -197,13 +170,11 @@ def validar_mrp(archivo):
     )
 
     if "NS" not in excel.sheet_names:
-
         raise ValueError(
             "El archivo MRP no contiene la hoja NS."
         )
 
     if "MRP" not in excel.sheet_names:
-
         raise ValueError(
             "El archivo MRP no contiene la hoja MRP."
         )
@@ -232,12 +203,10 @@ def validar_mrp(archivo):
             and "MATERIAL" in valores
             and "DESCRIPCIÓN DEL MATERIAL" in valores
         ):
-
             encabezados_encontrados = True
             break
 
     if not encabezados_encontrados:
-
         raise ValueError(
             "No se encontraron los encabezados esperados "
             "en la hoja NS."
@@ -260,7 +229,6 @@ def validar_consumo(archivo):
     )
 
     if "Data" not in excel.sheet_names:
-
         raise ValueError(
             "El archivo de consumo no contiene la hoja Data."
         )
@@ -287,7 +255,6 @@ def validar_consumo(archivo):
     ]
 
     if faltantes:
-
         raise ValueError(
             "Faltan columnas necesarias: "
             + ", ".join(faltantes)
@@ -297,7 +264,7 @@ def validar_consumo(archivo):
 
 
 # =====================================================
-# 10. VALIDACIÓN DE PRECIOS
+# 10. VALIDACIÓN DE PRECIOS - NUEVO EXCEL SAP
 # =====================================================
 
 def validar_precios(archivo):
@@ -310,7 +277,6 @@ def validar_precios(archivo):
     )
 
     if "Data" not in excel.sheet_names:
-
         raise ValueError(
             "El archivo de precios no contiene la hoja Data."
         )
@@ -323,15 +289,17 @@ def validar_precios(archivo):
     )
 
     columnas_requeridas = [
-        "Material",
+        "Fecha documento",
         "Centro",
-        "Clase de movimiento",
-        "Fecha contabiliz.",
-        "Pedido",
-        "Moneda",
-        "Impte.mon.local",
-        "Ctd.en UM entrada",
-        "Un.medida de entrada"
+        "Documento compras",
+        "Proveedor/Centro suministrador",
+        "Posición",
+        "Material",
+        "Texto breve",
+        "Cantidad de pedido",
+        "Unidad medida pedido",
+        "Precio neto",
+        "Moneda"
     ]
 
     faltantes = [
@@ -341,9 +309,9 @@ def validar_precios(archivo):
     ]
 
     if faltantes:
-
         raise ValueError(
-            "Faltan columnas necesarias: "
+            "El Excel de precios no tiene el formato SAP esperado. "
+            "Faltan las siguientes columnas: "
             + ", ".join(faltantes)
         )
 
@@ -364,24 +332,16 @@ def procesar_carga(
     try:
 
         if archivo is None:
-
-            st.warning(
-                "Primero debes seleccionar un archivo."
-            )
-
+            st.warning("Primero debes seleccionar un archivo.")
             return
-
-        # Obtener los bytes del archivo seleccionado.
 
         contenido = obtener_bytes(archivo)
 
         # Validar el Excel antes de subirlo.
-
         funcion_validacion(archivo)
 
-        # IMPORTANTE:
-        # Primero se envía la ruta y después los bytes.
-
+        # Se conserva la firma original de GitHub:
+        # primero la ruta y después los bytes.
         subir_archivo_github(
             ruta,
             contenido,
@@ -392,13 +352,11 @@ def procesar_carga(
             f"{nombre} actualizado correctamente en GitHub."
         )
 
-        # Limpiar cachés para que las páginas
-        # puedan leer los nuevos archivos.
-
+        # Limpiar cachés para que las páginas lean
+        # los archivos recién actualizados.
         st.cache_data.clear()
 
     except Exception as error:
-
         st.error(
             f"No fue posible actualizar {nombre}: {error}"
         )
@@ -424,9 +382,7 @@ archivo_mrp = st.file_uploader(
 
 if archivo_mrp is not None:
 
-    st.caption(
-        f"Archivo seleccionado: {archivo_mrp.name}"
-    )
+    st.caption(f"Archivo seleccionado: {archivo_mrp.name}")
 
     if st.button(
         "Actualizar MRP",
@@ -464,9 +420,7 @@ archivo_consumo = st.file_uploader(
 
 if archivo_consumo is not None:
 
-    st.caption(
-        f"Archivo seleccionado: {archivo_consumo.name}"
-    )
+    st.caption(f"Archivo seleccionado: {archivo_consumo.name}")
 
     if st.button(
         "Actualizar consumo mensual",
@@ -492,9 +446,14 @@ st.divider()
 st.subheader("Actualización de precios de Río Loa")
 
 st.markdown(
-    "Carga el Excel exportado desde SAP con los movimientos "
-    "de entrada de mercancías y precios de las materias primas "
-    "de Río Loa."
+    "Carga el nuevo Excel exportado desde SAP con las órdenes "
+    "de compra, cantidades, precios netos, monedas y proveedores "
+    "de las materias primas de Río Loa."
+)
+
+st.info(
+    "El archivo debe contener una hoja llamada Data y las "
+    "columnas correspondientes al nuevo formato de exportación SAP."
 )
 
 archivo_precios = st.file_uploader(
@@ -505,9 +464,7 @@ archivo_precios = st.file_uploader(
 
 if archivo_precios is not None:
 
-    st.caption(
-        f"Archivo seleccionado: {archivo_precios.name}"
-    )
+    st.caption(f"Archivo seleccionado: {archivo_precios.name}")
 
     if st.button(
         "Actualizar precios de Río Loa",
@@ -543,24 +500,14 @@ with col1:
 
     try:
 
-        mrp_guardado = descargar_archivo_github(
-            RUTA_MRP
-        )
+        mrp_guardado = descargar_archivo_github(RUTA_MRP)
 
         if mrp_guardado:
-
-            st.success(
-                "MRP: archivo disponible"
-            )
-
+            st.success("MRP: archivo disponible")
         else:
-
-            st.warning(
-                "MRP: archivo no encontrado"
-            )
+            st.warning("MRP: archivo no encontrado")
 
     except Exception as error:
-
         st.warning(
             f"MRP: no fue posible verificar el archivo. {error}"
         )
@@ -574,24 +521,14 @@ with col2:
 
     try:
 
-        consumo_guardado = descargar_archivo_github(
-            RUTA_CONSUMO
-        )
+        consumo_guardado = descargar_archivo_github(RUTA_CONSUMO)
 
         if consumo_guardado:
-
-            st.success(
-                "Consumo: archivo disponible"
-            )
-
+            st.success("Consumo: archivo disponible")
         else:
-
-            st.warning(
-                "Consumo: archivo no encontrado"
-            )
+            st.warning("Consumo: archivo no encontrado")
 
     except Exception as error:
-
         st.warning(
             f"Consumo: no fue posible verificar el archivo. {error}"
         )
@@ -605,24 +542,14 @@ with col3:
 
     try:
 
-        precios_guardados = descargar_archivo_github(
-            RUTA_PRECIOS
-        )
+        precios_guardados = descargar_archivo_github(RUTA_PRECIOS)
 
         if precios_guardados:
-
-            st.success(
-                "Precios: archivo disponible"
-            )
-
+            st.success("Precios: archivo disponible")
         else:
-
-            st.warning(
-                "Precios: archivo no encontrado"
-            )
+            st.warning("Precios: archivo no encontrado")
 
     except Exception as error:
-
         st.warning(
             f"Precios: no fue posible verificar el archivo. {error}"
         )
@@ -644,7 +571,7 @@ st.markdown(
         margin-top:45px;
         padding:15px;
     ">
-        ENAEX CHILE | ADMINISTRACIÓN DEL DASHBOARD
+        ENAEX CHILE | ADMINISTRACIÓN DEL DASHBOARD | RÍO LOA
     </div>
     """,
     unsafe_allow_html=True
