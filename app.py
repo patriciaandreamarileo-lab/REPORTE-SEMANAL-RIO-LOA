@@ -104,25 +104,33 @@ section[data-testid="stSidebar"] > div {
 }
 
 
-/* ENCABEZADO */
+/* ENCABEZADO PRINCIPAL */
 
 .header-box {
-    background: linear-gradient(110deg, #123454, #24669A);
-    padding: 30px;
-    border-radius: 14px;
+    background: linear-gradient(
+        110deg,
+        #238653 0%,
+        #1C6658 48%,
+        #123B56 100%
+    );
+    padding: 35px;
+    border-radius: 16px;
     margin-bottom: 30px;
+    min-height: 160px;
+    box-sizing: border-box;
 }
 
 .header-title {
-    color: white;
-    font-size: 29px;
+    color: #FFFFFF;
+    font-size: 34px;
     font-weight: 750;
-    margin-bottom: 12px;
+    margin-bottom: 20px;
 }
 
 .header-subtitle {
-    color: #DCEAF7;
-    font-size: 15px;
+    color: #FFFFFF;
+    font-size: 17px;
+    margin: 0;
 }
 
 
@@ -195,8 +203,6 @@ with st.sidebar:
         icon="📈"
     )
 
-    # NUEVO: ADMINISTRACIÓN
-
     st.page_link(
         "pages/4_Administracion.py",
         label="Administración",
@@ -213,11 +219,14 @@ with st.sidebar:
 # ==========================================
 
 st.markdown(
-    '<div class="header-box"><div class="header-title">'
-    'DASHBOARD DE GESTIÓN DE MATERIAS PRIMAS'
-    '</div><div class="header-subtitle">'
+    '<div class="header-box">'
+    '<div class="header-title">'
+    'CONTROL DE GESTIÓN RÍO LOA'
+    '</div>'
+    '<div class="header-subtitle">'
     'ENAEX CHILE | Planificación, consumo y análisis de precios'
-    '</div></div>',
+    '</div>'
+    '</div>',
     unsafe_allow_html=True
 )
 
@@ -381,10 +390,10 @@ with col4:
 
 st.markdown(
     """
-<div class="footer">
-    ENAEX CHILE | Dashboard de gestión de materias primas
-    | RÍO LOA
-</div>
-""",
+    <div class="footer">
+        ENAEX CHILE | Dashboard de gestión de materias primas
+        | RÍO LOA
+    </div>
+    """,
     unsafe_allow_html=True
 )
