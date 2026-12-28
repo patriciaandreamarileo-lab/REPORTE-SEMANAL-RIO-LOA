@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -46,6 +47,13 @@ st.markdown("""
     font-size: 16px;
     margin-bottom: 20px;
 }
+
+div[data-testid="stMetric"] {
+    background: white;
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -54,15 +62,15 @@ st.markdown("""
 # 3. FUNCIONES AUXILIARES
 # =====================================================
 
-def limpiar_texto(serie):
+def normalizar_encabezado(valor):
 
-    return (
-        serie
-        .fillna("")
-        .astype(str)
-        .str.strip()
-        .str.replace(r"\.0$", "", regex=True)
-    )
+    texto = str(valor).strip().lower()
+
+    texto = unicodedata.normalize(
+        "NFKD", texto
+    ).encode("ascii", "ignore").decode("ascii")
+
+    return " ".join(texto.split())
 
 
 def normalizar_codigo(valor):
@@ -78,16 +86,14 @@ def normalizar_codigo(valor):
     return codigo.upper()
 
 
-def normalizar_encabezado(valor):
+def limpiar_texto(serie):
 
-    texto = str(valor).strip().lower()
-
-    texto = unicodedata.normalize(
-        "NFKD",
-        texto
-    ).encode("ascii", "ignore").decode("ascii")
-
-    return " ".join(texto.split())
+    return (
+        serie.fillna("")
+        .astype(str)
+        .str.strip()
+        .str.replace(r"\.0$", "", regex=True)
+    )
 
 
 def normalizar_material(valor):
@@ -98,19 +104,57 @@ def normalizar_material(valor):
     texto = str(valor).strip().upper()
 
     texto = unicodedata.normalize(
-        "NFKD",
-        texto
+        "NFKD", texto
     ).encode("ascii", "ignore").decode("ascii")
 
     return " ".join(texto.split())
 
 
+def convertir_numero_valor(valor):
+
+    """
+    Convierte números provenientes de Excel o SAP.
+    Soporta números normales y formatos chilenos:
+    1.234,56
+    1234,56
+    1,234.56
+    """
+
+    if pd.isna(valor):
+        return None
+
+    if isinstance(valor, (int, float)):
+        return float(valor)
+
+    texto = str(valor).strip()
+
+    if not texto:
+        return None
+
+    texto = texto.replace(" ", "")
+    texto = texto.replace("$", "")
+
+    if "," in texto and "." in texto:
+
+        if texto.rfind(",") > texto.rfind("."):
+            texto = texto.replace(".", "")
+            texto = texto.replace(",", ".")
+        else:
+            texto = texto.replace(",", "")
+
+    elif "," in texto:
+
+        texto = texto.replace(",", ".")
+
+    try:
+        return float(texto)
+    except (TypeError, ValueError):
+        return None
+
+
 def convertir_numero(serie):
 
-    return pd.to_numeric(
-        serie,
-        errors="coerce"
-    )
+    return serie.apply(convertir_numero_valor)
 
 
 def formato_numero(valor, decimales=2):
@@ -149,11 +193,6 @@ def unir_codigos(valores):
 
 def extraer_codigo_proveedor(valor):
 
-    """
-    Extrae el código numérico inicial de
-    Proveedor/Centro suministrador.
-    """
-
     if pd.isna(valor):
         return ""
 
@@ -169,23 +208,92 @@ def extraer_codigo_proveedor(valor):
 
 def extraer_nombre_proveedor(valor):
 
-    """
-    Extrae el nombre que aparece después del código
-    del proveedor en el Excel SAP.
-    """
-
     if pd.isna(valor):
         return ""
 
     texto = str(valor).strip()
 
     nombre = re.sub(
-        r"^\s*\d+\s*",
-        "",
-        texto
+        r"^\s*\d+\s*", "", texto
     ).strip()
 
     return nombre
+
+
+def buscar_columna(encabezados, alternativas):
+
+    """
+    Busca una columna mediante diferentes nombres posibles.
+    """
+
+    encabezados_normalizados = [
+        normalizar_encabezado(x)
+        for x in encabezados
+    ]
+
+    for alternativa in alternativas:
+
+        alternativa = normalizar_encabezado(alternativa)
+
+        if alternativa in encabezados_normalizados:
+            return encabezados_normalizados.index(alternativa)
+
+    return None
+
+
+def leer_maestro_hoja(excel, nombre_hoja, columnas):
+
+    """
+    Busca automáticamente la fila de encabezados de una hoja.
+    columnas es un diccionario:
+    nombre_salida: lista de posibles nombres del encabezado.
+    """
+
+    if nombre_hoja not in excel.sheet_names:
+        return None
+
+    original = pd.read_excel(
+        excel,
+        sheet_name=nombre_hoja,
+        header=None
+    )
+
+    fila_encabezado = None
+    posiciones = {}
+
+    for i in range(min(len(original), 40)):
+
+        encabezados = original.iloc[i].tolist()
+
+        posiciones_temporales = {}
+
+        for nombre_salida, alternativas in columnas.items():
+
+            posicion = buscar_columna(
+                encabezados,
+                alternativas
+            )
+
+            if posicion is not None:
+                posiciones_temporales[nombre_salida] = posicion
+
+        if len(posiciones_temporales) == len(columnas):
+
+            fila_encabezado = i
+            posiciones = posiciones_temporales
+            break
+
+    if fila_encabezado is None:
+        return None
+
+    datos = original.iloc[fila_encabezado + 1:].copy()
+
+    resultado = pd.DataFrame()
+
+    for nombre_salida, posicion in posiciones.items():
+        resultado[nombre_salida] = datos.iloc[:, posicion]
+
+    return resultado
 
 
 # =====================================================
@@ -217,7 +325,7 @@ def cargar_precios():
 
 
 # =====================================================
-# 5. CARGAR MAESTRO DEL MRP
+# 5. CARGAR MAESTROS DEL MRP
 # =====================================================
 
 @st.cache_data(ttl=60)
@@ -230,122 +338,82 @@ def cargar_maestros_mrp():
             "No se encontró el archivo MRP en GitHub."
         )
 
-    archivo = BytesIO(contenido)
-
     excel = pd.ExcelFile(
-        archivo,
+        BytesIO(contenido),
         engine="openpyxl"
     )
 
-    hoja_encontrada = None
-    fila_encabezado = None
-    columnas_encontradas = {}
+    # -------------------------------------------------
+    # 5.1 MAESTRO DE PROVEEDORES
+    # -------------------------------------------------
 
-    columnas_necesarias = [
-        "acreedor",
-        "proveedor",
-        "material",
-        "descripcion del material"
+    maestro_proveedores = None
+
+    # Se prioriza la hoja Prov. valid.
+    # Se consideran tanto Acreedor como el encabezado
+    # escrito como Acrredor.
+
+    hojas_proveedores = [
+        "Prov. valid",
+        "Prov valid",
+        "Proveedores",
+        "Prov. Valid"
     ]
 
-    for nombre_hoja in excel.sheet_names:
+    columnas_proveedores = {
+        "Acreedor": [
+            "Acreedor",
+            "Acrredor"
+        ],
+        "Proveedor": [
+            "Proveedor"
+        ]
+    }
 
-        df_original = pd.read_excel(
+    for nombre_hoja in hojas_proveedores:
+
+        maestro_proveedores = leer_maestro_hoja(
             excel,
-            sheet_name=nombre_hoja,
-            header=None
+            nombre_hoja,
+            columnas_proveedores
         )
 
-        for i in range(len(df_original)):
-
-            encabezados = [
-                normalizar_encabezado(valor)
-                for valor in df_original.iloc[i].tolist()
-            ]
-
-            if all(
-                columna in encabezados
-                for columna in columnas_necesarias
-            ):
-
-                hoja_encontrada = nombre_hoja
-                fila_encabezado = i
-
-                columnas_encontradas = {
-                    columna: encabezados.index(columna)
-                    for columna in columnas_necesarias
-                }
-
-                break
-
-        if hoja_encontrada is not None:
+        if maestro_proveedores is not None:
             break
 
-    if hoja_encontrada is None:
+    # Si no se encontró por nombre, buscar en las demás hojas.
+
+    if maestro_proveedores is None:
+
+        for nombre_hoja in excel.sheet_names:
+
+            maestro_proveedores = leer_maestro_hoja(
+                excel,
+                nombre_hoja,
+                columnas_proveedores
+            )
+
+            if maestro_proveedores is not None:
+                break
+
+    if maestro_proveedores is None:
+
         raise Exception(
-            "No se encontró en el MRP una hoja que contenga "
-            "Acreedor, Proveedor, Material y "
-            "Descripción del material."
+            "No se encontró el maestro de proveedores. "
+            "Se necesitan las columnas Acrredor/Acreedor y Proveedor."
         )
 
-    df_original = pd.read_excel(
-        excel,
-        sheet_name=hoja_encontrada,
-        header=None
-    )
-
-    datos_mrp = df_original.iloc[
-        fila_encabezado + 1:
-    ].copy()
-
-    datos_mrp = datos_mrp[
-        [
-            columnas_encontradas["acreedor"],
-            columnas_encontradas["proveedor"],
-            columnas_encontradas["material"],
-            columnas_encontradas["descripcion del material"]
-        ]
-    ].copy()
-
-    datos_mrp.columns = [
-        "Acreedor",
-        "Proveedor",
-        "Material",
-        "Descripción MRP"
-    ]
-
-    datos_mrp["Acreedor"] = (
-        datos_mrp["Acreedor"]
+    maestro_proveedores["Acreedor"] = (
+        maestro_proveedores["Acreedor"]
         .apply(normalizar_codigo)
     )
 
-    datos_mrp["Proveedor"] = (
-        datos_mrp["Proveedor"]
+    maestro_proveedores["Proveedor"] = (
+        maestro_proveedores["Proveedor"]
         .fillna("")
         .astype(str)
         .str.strip()
     )
-
-    datos_mrp["Material"] = (
-        datos_mrp["Material"]
-        .apply(normalizar_codigo)
-    )
-
-    datos_mrp["Descripción MRP"] = (
-        datos_mrp["Descripción MRP"]
-        .fillna("")
-        .astype(str)
-        .str.strip()
-    )
-
-    datos_mrp = datos_mrp[
-        (datos_mrp["Material"] != "")
-        & (datos_mrp["Descripción MRP"] != "")
-    ].copy()
-
-    maestro_proveedores = datos_mrp[
-        ["Acreedor", "Proveedor"]
-    ].copy()
 
     maestro_proveedores = maestro_proveedores[
         (maestro_proveedores["Acreedor"] != "")
@@ -355,11 +423,78 @@ def cargar_maestros_mrp():
         keep="first"
     )
 
-    maestro_materiales = datos_mrp[
-        ["Material", "Descripción MRP"]
-    ].copy()
+    # -------------------------------------------------
+    # 5.2 MAESTRO DE MATERIALES
+    # -------------------------------------------------
 
-    maestro_materiales = maestro_materiales.drop_duplicates(
+    maestro_materiales = None
+
+    columnas_materiales = {
+        "Material": [
+            "Material"
+        ],
+        "Descripción MRP": [
+            "Descripción del material",
+            "Descripcion del material",
+            "Descripción MRP",
+            "Descripcion MRP"
+        ]
+    }
+
+    # Se prioriza NS porque contiene el maestro de materiales.
+
+    hojas_materiales = [
+        "NS",
+        "MRP"
+    ]
+
+    for nombre_hoja in hojas_materiales:
+
+        maestro_materiales = leer_maestro_hoja(
+            excel,
+            nombre_hoja,
+            columnas_materiales
+        )
+
+        if maestro_materiales is not None:
+            break
+
+    if maestro_materiales is None:
+
+        for nombre_hoja in excel.sheet_names:
+
+            maestro_materiales = leer_maestro_hoja(
+                excel,
+                nombre_hoja,
+                columnas_materiales
+            )
+
+            if maestro_materiales is not None:
+                break
+
+    if maestro_materiales is None:
+
+        raise Exception(
+            "No se encontró el maestro de materiales en el MRP. "
+            "Se necesitan las columnas Material y Descripción del material."
+        )
+
+    maestro_materiales["Material"] = (
+        maestro_materiales["Material"]
+        .apply(normalizar_codigo)
+    )
+
+    maestro_materiales["Descripción MRP"] = (
+        maestro_materiales["Descripción MRP"]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+    )
+
+    maestro_materiales = maestro_materiales[
+        (maestro_materiales["Material"] != "")
+        & (maestro_materiales["Descripción MRP"] != "")
+    ].drop_duplicates(
         subset=["Material"],
         keep="first"
     )
@@ -418,7 +553,7 @@ if datos_originales.empty:
 
 
 # =====================================================
-# 8. VALIDAR COLUMNAS DEL NUEVO EXCEL SAP
+# 8. VALIDAR COLUMNAS DEL EXCEL SAP
 # =====================================================
 
 columnas_requeridas = [
@@ -476,7 +611,7 @@ if datos.empty:
 
 
 # -----------------------------------------------------
-# NORMALIZAR MATERIAL Y PROVEEDOR
+# 9.1 NORMALIZAR MATERIAL Y PROVEEDOR
 # -----------------------------------------------------
 
 datos["Material"] = (
@@ -496,7 +631,7 @@ datos["Proveedor Excel"] = (
 
 
 # -----------------------------------------------------
-# DESCRIPCIÓN DEL MATERIAL
+# 9.2 DESCRIPCIÓN DEL MATERIAL
 # -----------------------------------------------------
 
 datos["Descripción Excel"] = limpiar_texto(
@@ -505,7 +640,7 @@ datos["Descripción Excel"] = limpiar_texto(
 
 
 # -----------------------------------------------------
-# ORDEN DE COMPRA Y POSICIÓN
+# 9.3 ORDEN DE COMPRA Y POSICIÓN
 # -----------------------------------------------------
 
 datos["Pedido"] = limpiar_texto(
@@ -518,7 +653,7 @@ datos["Posición"] = limpiar_texto(
 
 
 # -----------------------------------------------------
-# MONEDA
+# 9.4 MONEDA
 # -----------------------------------------------------
 
 datos["Moneda"] = (
@@ -528,7 +663,7 @@ datos["Moneda"] = (
 
 
 # -----------------------------------------------------
-# FECHA DEL DOCUMENTO
+# 9.5 FECHA DEL DOCUMENTO
 # -----------------------------------------------------
 
 datos["Fecha"] = pd.to_datetime(
@@ -539,7 +674,7 @@ datos["Fecha"] = pd.to_datetime(
 
 
 # -----------------------------------------------------
-# CANTIDAD, PRECIO Y UNIDAD DE MEDIDA
+# 9.6 CANTIDAD, PRECIO Y UNIDAD
 # -----------------------------------------------------
 
 datos["Cantidad"] = convertir_numero(
@@ -559,11 +694,13 @@ datos["Unidad medida"] = limpiar_texto(
 # 10. CRUCE CON EL MAESTRO DE PROVEEDORES
 # =====================================================
 
-maestro_proveedores_limpio = maestro_proveedores.rename(
-    columns={
-        "Proveedor": "Nombre proveedor"
-    }
-).copy()
+maestro_proveedores_limpio = (
+    maestro_proveedores.rename(
+        columns={
+            "Proveedor": "Nombre proveedor"
+        }
+    ).copy()
+)
 
 datos = datos.merge(
     maestro_proveedores_limpio,
@@ -582,16 +719,15 @@ proveedores_sin_match = (
     .tolist()
 )
 
-
-# Si el proveedor no aparece en el MRP,
-# se utiliza el nombre disponible en el Excel SAP.
-
 datos["Nombre proveedor"] = (
     datos["Nombre proveedor"]
     .fillna("")
     .astype(str)
     .str.strip()
 )
+
+# Si no se encuentra el proveedor en el MRP,
+# se utiliza el nombre del archivo SAP.
 
 datos.loc[
     datos["Nombre proveedor"] == "",
@@ -646,8 +782,15 @@ datos.loc[
     "Descripción Excel"
 ]
 
+datos["Descripción"] = (
+    datos["Descripción"]
+    .fillna("")
+    .astype(str)
+    .str.strip()
+)
+
 datos = datos[
-    datos["Descripción"].astype(str).str.strip() != ""
+    datos["Descripción"] != ""
 ].copy()
 
 datos["Clave material"] = (
@@ -673,6 +816,7 @@ datos = datos[
     & (datos["Cantidad"] != 0)
     & (datos["Precio unitario"] > 0)
     & (datos["Pedido"] != "")
+    & (datos["Moneda"] != "")
 ].copy()
 
 
@@ -743,7 +887,7 @@ if datos_precios.empty:
 
 
 # =====================================================
-# 14. ENCABEZADO
+# 14. ENCABEZADO DE LA PÁGINA
 # =====================================================
 
 st.title("Evolución de precios")
@@ -821,33 +965,37 @@ except Exception:
     )
 
 
+# =====================================================
+# 14.2 ENCABEZADO RÍO LOA
+# =====================================================
+
 encabezado = (
     '<div style="'
-    'background:linear-gradient(110deg,#173B65,#245A91);'
-    'padding:28px;'
-    'border-radius:12px;'
+    'background:linear-gradient(110deg,#238653 0%,#1C6658 48%,#123B56 100%);'
+    'padding:35px;'
+    'border-radius:16px;'
     'margin-bottom:25px;'
     '">'
     '<div style="'
-    'color:#DCEAF8;'
+    'color:#FFFFFF;'
     'font-size:13px;'
-    'font-weight:600;'
-    'letter-spacing:1.5px;'
+    'font-weight:700;'
+    'letter-spacing:2px;'
     '">'
     'ANÁLISIS INDIVIDUAL'
     '</div>'
     '<div style="'
-    'color:white;'
-    'font-size:30px;'
-    'font-weight:700;'
-    'margin-top:5px;'
+    'color:#FFFFFF;'
+    'font-size:34px;'
+    'font-weight:750;'
+    'margin-top:20px;'
     '">'
     'RÍO LOA'
     '</div>'
     '<div style="'
-    'color:#DCEAF8;'
-    'font-size:15px;'
-    'margin-top:5px;'
+    'color:#FFFFFF;'
+    'font-size:17px;'
+    'margin-top:20px;'
     '">'
     'Calama | Enaex Chile | Centro E024'
     '</div>'
@@ -1020,28 +1168,30 @@ catalogo["Etiqueta"] = (
 
 busqueda = st.text_input(
     "Buscar materia prima",
-    placeholder="Ingresa el código o nombre del material..."
+    placeholder="Ingresa el código o nombre del material...",
+    key="busqueda_precios_rio_loa"
 )
 
 catalogo_filtrado = catalogo.copy()
 
-if busqueda:
+if busqueda.strip():
 
     catalogo_filtrado = catalogo_filtrado[
         catalogo_filtrado["Codigos_material"].str.contains(
-            busqueda,
+            busqueda.strip(),
             case=False,
             na=False,
             regex=False
         )
         |
         catalogo_filtrado["Descripción"].str.contains(
-            busqueda,
+            busqueda.strip(),
             case=False,
             na=False,
             regex=False
         )
-    ]
+    ].copy()
+
 
 if catalogo_filtrado.empty:
 
@@ -1054,24 +1204,35 @@ if catalogo_filtrado.empty:
 
 seleccion = st.selectbox(
     "Seleccionar materia prima",
-    catalogo_filtrado["Etiqueta"].tolist()
+    catalogo_filtrado["Etiqueta"].tolist(),
+    key="selector_precios_rio_loa"
 )
 
-material_seleccionado = catalogo_filtrado[
+material_seleccionado = catalogo_filtrado.loc[
     catalogo_filtrado["Etiqueta"] == seleccion
 ].iloc[0]
 
-clave_seleccionada = material_seleccionado[
-    "Clave material"
-]
+clave_seleccionada = str(
+    material_seleccionado["Clave material"]
+).strip()
 
-detalle = datos_precios[
+detalle = datos_precios.loc[
     datos_precios["Clave material"] == clave_seleccionada
 ].copy()
 
 detalle = detalle.sort_values(
     "Fecha"
 ).reset_index(drop=True)
+
+
+if detalle.empty:
+
+    st.info(
+        "No existen registros para la materia prima seleccionada."
+    )
+
+    st.stop()
+
 
 st.markdown(
     f"### {material_seleccionado['Descripción']}"
@@ -1145,103 +1306,94 @@ st.subheader(
     "Evolución histórica de precios por orden de compra"
 )
 
-if detalle.empty:
+detalle_grafico = detalle.copy()
 
-    st.info(
-        "No existen órdenes de compra para este material."
+detalle_grafico["Fecha de OC"] = (
+    detalle_grafico["Fecha"].dt.strftime("%d-%m-%Y")
+)
+
+detalle_grafico["Detalle OC"] = (
+    "OC: "
+    + detalle_grafico["Pedido"].astype(str)
+    + " | Posición: "
+    + detalle_grafico["Posición"].astype(str)
+    + " | Proveedor: "
+    + detalle_grafico["Nombre proveedor"].astype(str)
+)
+
+figura = px.line(
+    detalle_grafico,
+    x="Fecha",
+    y="Precio unitario",
+    color="Moneda",
+    facet_row="Moneda",
+    markers=True,
+    hover_name="Detalle OC",
+    hover_data={
+        "Fecha": False,
+        "Fecha de OC": True,
+        "Pedido": True,
+        "Posición": True,
+        "Nombre proveedor": True,
+        "Cantidad": True,
+        "Unidad medida": True,
+        "Precio unitario": ":,.2f",
+        "Moneda": True
+    },
+    labels={
+        "Fecha": "Fecha del documento",
+        "Precio unitario": "Precio neto",
+        "Moneda": "Moneda"
+    },
+    color_discrete_map={
+        "CLP": "#245A91",
+        "USD": "#D97706"
+    }
+)
+
+figura.update_traces(
+    mode="lines+markers",
+    line=dict(width=3),
+    marker=dict(size=9)
+)
+
+figura.update_layout(
+    height=max(430, 300 * len(monedas)),
+    plot_bgcolor="white",
+    paper_bgcolor="white",
+    font=dict(
+        family="Arial",
+        size=12,
+        color="#334155"
+    ),
+    hovermode="closest",
+    showlegend=False,
+    margin=dict(
+        l=20,
+        r=20,
+        t=35,
+        b=30
     )
+)
 
-else:
+figura.update_xaxes(
+    title_text="Fecha del documento",
+    showgrid=True,
+    gridcolor="#E2E8F0",
+    tickformat="%d-%m-%Y"
+)
 
-    detalle_grafico = detalle.copy()
+figura.update_yaxes(
+    title_text="Precio neto",
+    showgrid=True,
+    gridcolor="#E2E8F0",
+    tickformat=",.2f"
+)
 
-    detalle_grafico["Fecha de OC"] = (
-        detalle_grafico["Fecha"]
-        .dt.strftime("%d-%m-%Y")
-    )
-
-    detalle_grafico["Detalle OC"] = (
-        "OC: "
-        + detalle_grafico["Pedido"].astype(str)
-        + " | Posición: "
-        + detalle_grafico["Posición"].astype(str)
-        + " | Proveedor: "
-        + detalle_grafico["Nombre proveedor"].astype(str)
-    )
-
-    figura = px.line(
-        detalle_grafico,
-        x="Fecha",
-        y="Precio unitario",
-        color="Moneda",
-        facet_row="Moneda",
-        markers=True,
-        hover_name="Detalle OC",
-        hover_data={
-            "Fecha": False,
-            "Fecha de OC": True,
-            "Pedido": True,
-            "Posición": True,
-            "Nombre proveedor": True,
-            "Cantidad": True,
-            "Unidad medida": True,
-            "Precio unitario": ":,.2f",
-            "Moneda": True
-        },
-        labels={
-            "Fecha": "Fecha del documento",
-            "Precio unitario": "Precio neto",
-            "Moneda": "Moneda"
-        },
-        color_discrete_map={
-            "CLP": "#245A91",
-            "USD": "#D97706"
-        }
-    )
-
-    figura.update_traces(
-        mode="lines+markers",
-        line=dict(width=3),
-        marker=dict(size=9)
-    )
-
-    figura.update_layout(
-        height=max(430, 300 * len(monedas)),
-        plot_bgcolor="white",
-        paper_bgcolor="white",
-        font=dict(
-            family="Arial",
-            size=12,
-            color="#334155"
-        ),
-        hovermode="closest",
-        showlegend=False,
-        margin=dict(
-            l=20,
-            r=20,
-            t=35,
-            b=30
-        )
-    )
-
-    figura.update_xaxes(
-        title_text="Fecha del documento",
-        showgrid=True,
-        gridcolor="#E2E8F0",
-        tickformat="%d-%m-%Y"
-    )
-
-    figura.update_yaxes(
-        title_text="Precio neto",
-        showgrid=True,
-        gridcolor="#E2E8F0",
-        tickformat=",.2f"
-    )
-
-    st.plotly_chart(
-        figura,
-        use_container_width=True
-    )
+st.plotly_chart(
+    figura,
+    use_container_width=True
+)
 
 
 # =====================================================
@@ -1299,16 +1451,12 @@ tabla_detalle["Fecha del documento"] = (
 
 tabla_detalle["Precio neto"] = (
     tabla_detalle["Precio neto"]
-    .apply(
-        lambda x: formato_numero(x, 2)
-    )
+    .apply(lambda x: formato_numero(x, 2))
 )
 
 tabla_detalle["Cantidad de pedido"] = (
     tabla_detalle["Cantidad de pedido"]
-    .apply(
-        lambda x: formato_numero(x, 2)
-    )
+    .apply(lambda x: formato_numero(x, 2))
 )
 
 st.dataframe(
@@ -1330,9 +1478,9 @@ if proveedores_sin_match:
 
         st.warning(
             "Algunos códigos de proveedor del Excel SAP "
-            "no se encontraron en la columna Acreedor del MRP. "
-            "Para esos registros se muestra el nombre disponible "
-            "en el Excel SAP."
+            "no se encontraron en la columna Acreedor/Acrredor "
+            "del MRP. Para esos registros se muestra el nombre "
+            "disponible en el Excel SAP."
         )
 
         st.dataframe(
