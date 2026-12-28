@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -14,9 +15,9 @@ from modules.github_storage import (
 )
 
 
-# =====================================================
+# =========================================================
 # 1. CONFIGURACIÓN GENERAL
-# =====================================================
+# =========================================================
 
 st.set_page_config(
     page_title="Consumo promedio | Río Loa",
@@ -28,13 +29,12 @@ st.set_page_config(
 CENTRO_RIO_LOA = "E024"
 
 
-# =====================================================
+# =========================================================
 # 2. ESTILOS Y MENÚ LATERAL
-# =====================================================
+# =========================================================
 
 st.markdown("""
 <style>
-
 .stApp {
     background-color: #F4F7FB;
 }
@@ -87,14 +87,13 @@ div[data-testid="stMetric"] {
     border-radius: 10px;
     border: 1px solid #E2E8F0;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
 
-# =====================================================
+# =========================================================
 # 2.1 NAVEGACIÓN PERSONALIZADA
-# =====================================================
+# =========================================================
 
 with st.sidebar:
 
@@ -105,24 +104,17 @@ with st.sidebar:
 
     st.markdown("### NAVEGACIÓN")
 
-    st.page_link(
-        "app.py",
-        label="Inicio",
-        icon="🏠"
-    )
-
+    st.page_link("app.py", label="Inicio", icon="🏠")
     st.page_link(
         "pages/1_Analisis_por_planta.py",
         label="Análisis por planta",
         icon="🏭"
     )
-
     st.page_link(
         "pages/2_Consumo_promedio.py",
         label="Consumo promedio",
         icon="📊"
     )
-
     st.page_link(
         "pages/3_Evolucion_de_precios.py",
         label="Evolución de precios",
@@ -140,46 +132,38 @@ with st.sidebar:
     st.caption("Dashboard de gestión y análisis")
 
 
-# =====================================================
+# =========================================================
 # 3. CARGAR ARCHIVO DE CONSUMO DESDE GITHUB
-# =====================================================
+# =========================================================
 
 @st.cache_data(ttl=300)
 def cargar_consumo():
 
-    contenido = descargar_archivo_github(
-        RUTA_CONSUMO
-    )
+    contenido = descargar_archivo_github(RUTA_CONSUMO)
 
     if contenido is None:
-
         raise Exception(
             "No se encontró el archivo de consumo mensual "
             "de Río Loa en GitHub."
         )
 
-    df = pd.read_excel(
+    return pd.read_excel(
         BytesIO(contenido),
         sheet_name="Data",
         engine="openpyxl"
     )
 
-    return df
 
-
-# =====================================================
+# =========================================================
 # 3.1 CARGAR INFORMACIÓN DE STOCK Y CONSUMO DEL MRP
-# =====================================================
+# =========================================================
 
 @st.cache_data(ttl=300)
 def cargar_datos_mrp():
 
-    contenido = descargar_archivo_github(
-        RUTA_MRP
-    )
+    contenido = descargar_archivo_github(RUTA_MRP)
 
     if contenido is None:
-
         raise Exception(
             "No se encontró el archivo MRP de Río Loa en GitHub."
         )
@@ -193,14 +177,11 @@ def cargar_datos_mrp():
     try:
 
         if "MRP" not in libro.sheetnames:
-
             raise Exception(
                 "No se encontró la hoja 'MRP' dentro del archivo XLSM."
             )
 
         hoja = libro["MRP"]
-
-        # Identificar fecha de actualización en fila 6
 
         fechas_actualizacion = [
             valor
@@ -215,7 +196,6 @@ def cargar_datos_mrp():
         ]
 
         if not fechas_actualizacion:
-
             raise Exception(
                 "No se encontró la fecha de actualización del MRP en la fila 6."
             )
@@ -226,8 +206,6 @@ def cargar_datos_mrp():
             fecha_actualizacion.year,
             fecha_actualizacion.month
         )
-
-        # Identificar columna del mes actual en fila 8
 
         encabezados = next(
             hoja.iter_rows(
@@ -243,22 +221,15 @@ def cargar_datos_mrp():
 
             if isinstance(valor, (datetime, date)):
 
-                if (
-                    valor.year,
-                    valor.month
-                ) == mes_actualizacion:
-
+                if (valor.year, valor.month) == mes_actualizacion:
                     columna_mes = indice
                     break
 
         if columna_mes is None:
-
             raise Exception(
                 "No se encontró una columna mensual que coincida "
                 "con la fecha de actualización del MRP."
             )
-
-        # Leer materias primas de Río Loa
 
         resultados = {}
 
@@ -268,9 +239,7 @@ def cargar_datos_mrp():
             values_only=True
         ):
 
-            centro = str(
-                fila[0] or ""
-            ).strip().upper()
+            centro = str(fila[0] or "").strip().upper()
 
             if centro != CENTRO_RIO_LOA:
                 continue
@@ -281,25 +250,16 @@ def cargar_datos_mrp():
                 continue
 
             if isinstance(material, float) and material.is_integer():
-
                 codigo = str(int(material))
-
             else:
-
                 codigo = str(material).strip()
 
             if codigo.endswith(".0"):
                 codigo = codigo[:-2]
 
-            unidad = str(
-                fila[3] or ""
-            ).strip()
+            unidad = str(fila[3] or "").strip()
 
-            stock_actual = (
-                fila[22]
-                if len(fila) > 22
-                else None
-            )
+            stock_actual = fila[22] if len(fila) > 22 else None
 
             tipo_fila = str(
                 fila[26]
@@ -321,8 +281,6 @@ def cargar_datos_mrp():
                     "unidad": unidad
                 }
 
-            # Stock actual
-
             if stock_actual is not None:
 
                 try:
@@ -330,13 +288,10 @@ def cargar_datos_mrp():
                     valor_stock = float(stock_actual)
 
                     if resultados[codigo]["stock_actual"] is None:
-
                         resultados[codigo]["stock_actual"] = valor_stock
 
                 except (TypeError, ValueError):
                     pass
-
-            # Consumo acumulado
 
             if tipo_normalizado == "CONSACU":
 
@@ -366,13 +321,12 @@ def cargar_datos_mrp():
         )
 
     finally:
-
         libro.close()
 
 
-# =====================================================
+# =========================================================
 # 3.2 OBTENER DATOS DEL MATERIAL SELECCIONADO
-# =====================================================
+# =========================================================
 
 def obtener_datos_mrp_material(codigo_material):
 
@@ -386,7 +340,6 @@ def obtener_datos_mrp_material(codigo_material):
     informacion = datos_mrp.get(codigo)
 
     if informacion is None:
-
         return None, None, None, fecha_mrp
 
     return (
@@ -397,18 +350,15 @@ def obtener_datos_mrp_material(codigo_material):
     )
 
 
-# =====================================================
+# =========================================================
 # 4. ACTUALIZACIÓN MANUAL
-# =====================================================
+# =========================================================
 
 col_actualizar, col_estado = st.columns([1, 3])
 
 with col_actualizar:
 
-    if st.button(
-        "🔄 Actualizar datos",
-        use_container_width=True
-    ):
+    if st.button("🔄 Actualizar datos", use_container_width=True):
 
         cargar_consumo.clear()
         cargar_datos_mrp.clear()
@@ -417,20 +367,16 @@ with col_actualizar:
         st.rerun()
 
 
-# =====================================================
+# =========================================================
 # 5. OBTENER INFORMACIÓN
-# =====================================================
+# =========================================================
 
 try:
 
     datos_originales = cargar_consumo()
 
     if datos_originales.empty:
-
-        st.error(
-            "El archivo de consumo no contiene registros."
-        )
-
+        st.error("El archivo de consumo no contiene registros.")
         st.stop()
 
 except Exception as error:
@@ -438,13 +384,12 @@ except Exception as error:
     st.error(
         f"No fue posible cargar el archivo de consumo: {error}"
     )
-
     st.stop()
 
 
-# =====================================================
+# =========================================================
 # 6. VALIDAR COLUMNAS
-# =====================================================
+# =========================================================
 
 columnas_requeridas = [
     "Material",
@@ -466,13 +411,12 @@ if faltantes:
         "Faltan columnas necesarias en el archivo: "
         + ", ".join(faltantes)
     )
-
     st.stop()
 
 
-# =====================================================
+# =========================================================
 # 7. LIMPIEZA DE DATOS
-# =====================================================
+# =========================================================
 
 datos = datos_originales.copy()
 
@@ -490,8 +434,6 @@ datos["Centro"] = (
     .str.upper()
 )
 
-# Filtrar Río Loa
-
 datos = datos[
     datos["Centro"] == CENTRO_RIO_LOA
 ].copy()
@@ -502,11 +444,8 @@ if datos.empty:
         "No se encontraron registros correspondientes "
         "al centro E024 (Río Loa)."
     )
-
     st.stop()
 
-
-# Normalizar clases de movimiento
 
 datos["Clase de movimiento"] = (
     datos["Clase de movimiento"]
@@ -515,20 +454,14 @@ datos["Clase de movimiento"] = (
     .str.strip()
 )
 
-# Considerar movimientos 261 y 262
-
 datos = datos[
     datos["Clase de movimiento"].isin(["261", "262"])
 ].copy()
-
-# Convertir cantidades
 
 datos["Ctd.en UM entrada"] = pd.to_numeric(
     datos["Ctd.en UM entrada"],
     errors="coerce"
 ).fillna(0)
-
-# Convertir fechas
 
 datos["Fecha contabiliz."] = pd.to_datetime(
     datos["Fecha contabiliz."],
@@ -539,8 +472,6 @@ datos["Fecha contabiliz."] = pd.to_datetime(
 datos = datos.dropna(
     subset=["Fecha contabiliz."]
 ).copy()
-
-# Limpiar descripciones
 
 if "Descripción material" in datos.columns:
 
@@ -555,10 +486,7 @@ else:
 
     datos["Descripción material"] = ""
 
-# Limpiar unidad de medida
-
 if "Un.medida de entrada" not in datos.columns:
-
     datos["Un.medida de entrada"] = "Sin unidad"
 
 datos["Un.medida de entrada"] = (
@@ -569,9 +497,9 @@ datos["Un.medida de entrada"] = (
 )
 
 
-# =====================================================
+# =========================================================
 # 8. CATÁLOGO DE MATERIAS PRIMAS
-# =====================================================
+# =========================================================
 
 catalogo = (
     datos[
@@ -589,17 +517,13 @@ catalogo["Descripción material"] = (
 
 if catalogo.empty:
 
-    st.warning(
-        "No existen materias primas para consultar."
-    )
-
+    st.warning("No existen materias primas para consultar.")
     st.stop()
 
 
-
-# =====================================================
-# 9. ENCABEZADO
-# =====================================================
+# =========================================================
+# 9. ENCABEZADO DE LA PÁGINA
+# =========================================================
 
 st.title("Consumo mensual de materias primas")
 
@@ -608,9 +532,10 @@ st.markdown(
     "de materias primas de Río Loa."
 )
 
-# -----------------------------------------------------
-# 9.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL CONSUMO
-# -----------------------------------------------------
+
+# =========================================================
+# 9.1 FECHA DE ÚLTIMA ACTUALIZACIÓN
+# =========================================================
 
 try:
 
@@ -621,27 +546,20 @@ try:
     if fecha_actualizacion:
 
         st.markdown(
-            f"""
-            <div style="display:flex; align-items:center; gap:16px;
-            background:linear-gradient(110deg,#E4EFF9,#F0F6FC);
-            border-left:5px solid #24669A;
-            padding:16px 22px; border-radius:10px;
-            margin-top:12px; margin-bottom:20px;
-            box-shadow:0 2px 6px rgba(18,52,84,0.08);">
-                <div style="font-size:30px; min-width:35px;">🕒</div>
-                <div>
-                    <div style="color:#45627D; font-size:13px;
-                    font-weight:700; letter-spacing:0.8px;
-                    margin-bottom:5px;">
-                        ÚLTIMA ACTUALIZACIÓN DEL CONSUMO MENSUAL
-                    </div>
-                    <div style="color:#123454; font-size:20px;
-                    font-weight:700;">
-                        {fecha_actualizacion}
-                    </div>
-                </div>
-            </div>
-            """,
+            f'<div style="display:flex;align-items:center;gap:16px;'
+            f'background:linear-gradient(110deg,#E4EFF9,#F0F6FC);'
+            f'border-left:5px solid #24669A;padding:16px 22px;'
+            f'border-radius:10px;margin-top:12px;margin-bottom:20px;'
+            f'box-shadow:0 2px 6px rgba(18,52,84,0.08);">'
+            f'<div style="font-size:30px;min-width:35px;">🕒</div>'
+            f'<div>'
+            f'<div style="color:#45627D;font-size:13px;font-weight:700;'
+            f'letter-spacing:0.8px;margin-bottom:5px;">'
+            f'ÚLTIMA ACTUALIZACIÓN DEL CONSUMO MENSUAL'
+            f'</div>'
+            f'<div style="color:#123454;font-size:20px;font-weight:700;">'
+            f'{fecha_actualizacion}'
+            f'</div></div></div>',
             unsafe_allow_html=True
         )
 
@@ -659,9 +577,9 @@ except Exception:
     )
 
 
-# -----------------------------------------------------
+# =========================================================
 # 9.2 ENCABEZADO RÍO LOA
-# -----------------------------------------------------
+# =========================================================
 
 encabezado_html = (
     '<div style="background:linear-gradient(110deg,#238653 0%,#1C6658 48%,#123B56 100%);'
@@ -686,21 +604,109 @@ st.markdown(
 st.divider()
 
 
+# =========================================================
+# 10. BUSCADOR Y SELECTOR DE MATERIAS PRIMAS
+# =========================================================
 
-# =====================================================
+st.subheader("Selección de materia prima")
+
+st.markdown(
+    "Busca una materia prima por su código SAP "
+    "o por su descripción."
+)
+
+busqueda = st.text_input(
+    "Buscar material",
+    placeholder="Escribe un código o nombre de material...",
+    key="busqueda_consumo_rio_loa"
+)
+
+catalogo_filtrado = catalogo.copy()
+
+if busqueda.strip():
+
+    termino = busqueda.strip().lower()
+
+    catalogo_filtrado = catalogo[
+        catalogo["Material"].str.lower().str.contains(
+            termino,
+            na=False
+        )
+        |
+        catalogo["Descripción material"].str.lower().str.contains(
+            termino,
+            na=False
+        )
+    ].copy()
+
+
+if catalogo_filtrado.empty:
+
+    st.warning(
+        "No se encontraron materias primas con esa búsqueda."
+    )
+    st.stop()
+
+
+opciones_materiales = [
+    (
+        str(fila["Material"]).strip(),
+        str(fila["Descripción material"])
+    )
+    for _, fila in catalogo_filtrado.iterrows()
+]
+
+
+# =========================================================
+# 10.1 SELECCIÓN DEL MATERIAL
+# =========================================================
+
+seleccion = st.selectbox(
+    "Seleccionar materia prima",
+    options=opciones_materiales,
+    format_func=lambda material: (
+        f"{material[0]} -- {material[1]}"
+    ),
+    key="selector_consumo_rio_loa"
+)
+
+
+# IMPORTANTE:
+# Definir las variables inmediatamente después del selectbox.
+
+if seleccion is None:
+
+    st.warning("Selecciona una materia prima para continuar.")
+    st.stop()
+
+codigo_seleccionado = str(seleccion[0]).strip()
+descripcion_seleccionada = str(seleccion[1]).strip()
+
+
+# =========================================================
 # 11. FILTRAR MOVIMIENTOS DEL MATERIAL
-# =====================================================
+# =========================================================
 
-datos_material = datos[
-    datos["Material"] == codigo_seleccionado
+# Normalizar nuevamente el campo Material para asegurar
+# que la comparación utilice textos y códigos equivalentes.
+
+datos["Material"] = (
+    datos["Material"]
+    .astype(str)
+    .str.strip()
+    .str.replace(r"\.0$", "", regex=True)
+)
+
+datos_material = datos.loc[
+    datos["Material"].eq(codigo_seleccionado)
 ].copy()
 
 if datos_material.empty:
 
     st.info(
-        "No existen movimientos para esta materia prima."
+        f"No existen movimientos para la materia prima "
+        f"{codigo_seleccionado}."
     )
-
     st.stop()
 
 
@@ -715,9 +721,9 @@ st.caption(
 )
 
 
-# =====================================================
+# =========================================================
 # 12. UNIDAD DE MEDIDA
-# =====================================================
+# =========================================================
 
 unidades = sorted(
     datos_material["Un.medida de entrada"]
@@ -741,8 +747,7 @@ if len(unidades) > 1:
     )
 
     datos_material = datos_material[
-        datos_material["Un.medida de entrada"]
-        == unidad_seleccionada
+        datos_material["Un.medida de entrada"] == unidad_seleccionada
     ].copy()
 
 else:
@@ -754,18 +759,14 @@ else:
     )
 
 
-# =====================================================
+# =========================================================
 # 13. CALCULAR CONSUMO MENSUAL
-# =====================================================
+# =========================================================
 
 datos_material["Mes"] = (
     datos_material["Fecha contabiliz."]
     .dt.to_period("M")
 )
-
-# Se conserva el signo original de SAP.
-# El consumo neto se calcula como el negativo de la suma
-# de los movimientos 261 y 262.
 
 consumo_mensual = (
     datos_material
@@ -781,16 +782,15 @@ consumo_mensual["Consumo"] = (
 )
 
 consumo_mensual["Fecha"] = (
-    consumo_mensual["Mes"]
-    .dt.to_timestamp()
+    consumo_mensual["Mes"].dt.to_timestamp()
 )
 
 consumo_mensual = consumo_mensual.sort_values("Fecha")
 
 
-# =====================================================
+# =========================================================
 # 14. INDICADORES DEL MATERIAL
-# =====================================================
+# =========================================================
 
 cantidad_movimientos = len(datos_material)
 
@@ -824,7 +824,6 @@ unidad_mostrar = (
 
 col1, col2, col3 = st.columns(3)
 
-
 if stock_actual_mrp is not None:
 
     col1.metric(
@@ -834,10 +833,7 @@ if stock_actual_mrp is not None:
 
 else:
 
-    col1.metric(
-        "Stock actual",
-        "No disponible"
-    )
+    col1.metric("Stock actual", "No disponible")
 
 
 if consumo_acumulado_mrp is not None:
@@ -860,7 +856,6 @@ col3.metric(
     f"{cantidad_movimientos:,}"
 )
 
-
 if fecha_mrp:
 
     st.caption(
@@ -873,9 +868,9 @@ if fecha_mrp:
 st.divider()
 
 
-# =====================================================
+# =========================================================
 # 15. GRÁFICO DE CONSUMO MENSUAL
-# =====================================================
+# =========================================================
 
 st.subheader("Evolución del consumo mensual")
 
@@ -899,14 +894,8 @@ if not consumo_mensual.empty:
     )
 
     fig.update_traces(
-        line=dict(
-            color="#245A91",
-            width=3
-        ),
-        marker=dict(
-            size=9,
-            color="#078BCE"
-        ),
+        line=dict(color="#245A91", width=3),
+        marker=dict(size=9, color="#078BCE"),
         hovertemplate=(
             "<b>%{x|%B %Y}</b><br>"
             "Consumo: %{y:,.2f}<br>"
@@ -917,12 +906,7 @@ if not consumo_mensual.empty:
 
     fig.update_layout(
         height=430,
-        margin=dict(
-            t=25,
-            b=30,
-            l=20,
-            r=20
-        ),
+        margin=dict(t=25, b=30, l=20, r=20),
         xaxis=dict(
             tickformat="%b %Y",
             title="Mes",
@@ -943,17 +927,15 @@ if not consumo_mensual.empty:
 
 else:
 
-    st.info(
-        "No existen datos para construir el gráfico."
-    )
+    st.info("No existen datos para construir el gráfico.")
 
 
 st.divider()
 
 
-# =====================================================
+# =========================================================
 # 16. TABLA DE MOVIMIENTOS SAP
-# =====================================================
+# =========================================================
 
 st.subheader("Detalle de movimientos SAP")
 
@@ -983,10 +965,7 @@ columnas_disponibles = [
 
 movimientos = (
     datos_material[columnas_disponibles]
-    .sort_values(
-        "Fecha contabiliz.",
-        ascending=False
-    )
+    .sort_values("Fecha contabiliz.", ascending=False)
     .copy()
 )
 
@@ -1015,9 +994,9 @@ st.caption(
 st.divider()
 
 
-# =====================================================
+# =========================================================
 # 17. PROYECCIÓN DE CONSUMO MEDIANTE PROMEDIO MÓVIL
-# =====================================================
+# =========================================================
 
 st.subheader("Proyección de consumo")
 
@@ -1029,9 +1008,9 @@ st.markdown(
 
 if len(consumo_mensual) >= 1:
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.1 PREPARAR HISTORIAL DE CONSUMO REAL
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     historial = consumo_mensual[
         ["Mes", "Consumo"]
@@ -1049,9 +1028,6 @@ if len(consumo_mensual) >= 1:
         keep="last"
     )
 
-    # Crear una serie mensual continua.
-    # Los meses sin movimientos se consideran consumo cero.
-
     primer_mes = historial["Mes"].min()
     ultimo_mes = historial["Mes"].max()
 
@@ -1068,27 +1044,24 @@ if len(consumo_mensual) >= 1:
         .astype(float)
     )
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.2 CALCULAR PROMEDIO MÓVIL DE TRES MESES
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     MESES_PROYECCION = 3
 
     valores_historicos = consumo_real.tolist()
-
     resultados_proyeccion = []
 
     for i in range(MESES_PROYECCION):
 
         ultimos_tres_meses = valores_historicos[-3:]
 
-        promedio_movil = sum(
-            ultimos_tres_meses
-        ) / len(ultimos_tres_meses)
-
-        mes_proyectado = (
-            ultimo_mes + i + 1
+        promedio_movil = (
+            sum(ultimos_tres_meses) / len(ultimos_tres_meses)
         )
+
+        mes_proyectado = ultimo_mes + i + 1
 
         resultados_proyeccion.append({
             "Mes": mes_proyectado,
@@ -1097,24 +1070,13 @@ if len(consumo_mensual) >= 1:
             "Tipo": "Proyección"
         })
 
-        # Incorporar el valor proyectado al historial
-        # para calcular el siguiente mes.
+        valores_historicos.append(promedio_movil)
 
-        valores_historicos.append(
-            promedio_movil
-        )
+    proyeccion = pd.DataFrame(resultados_proyeccion)
 
-    proyeccion = pd.DataFrame(
-        resultados_proyeccion
-    )
-
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.3 CONECTAR CONSUMO REAL Y PROYECCIÓN
-    # -------------------------------------------------
-
-    # El último punto real se agrega también a la serie
-    # de proyección para que la línea naranja comience
-    # exactamente donde termina la línea azul.
+    # -----------------------------------------------------
 
     punto_union = pd.DataFrame([{
         "Mes": ultimo_mes,
@@ -1124,49 +1086,36 @@ if len(consumo_mensual) >= 1:
     }])
 
     proyeccion = pd.concat(
-        [
-            punto_union,
-            proyeccion
-        ],
+        [punto_union, proyeccion],
         ignore_index=True
     )
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.4 PREPARAR DATOS REALES
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     reales = consumo_real.reset_index()
 
-    reales.columns = [
-        "Mes",
-        "Consumo"
-    ]
+    reales.columns = ["Mes", "Consumo"]
 
-    reales["Fecha"] = (
-        reales["Mes"].dt.to_timestamp()
-    )
-
+    reales["Fecha"] = reales["Mes"].dt.to_timestamp()
     reales["Tipo"] = "Consumo real"
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.5 UNIR SERIES
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     datos_grafico = pd.concat(
         [
-            reales[
-                ["Fecha", "Consumo", "Tipo"]
-            ],
-            proyeccion[
-                ["Fecha", "Consumo", "Tipo"]
-            ]
+            reales[["Fecha", "Consumo", "Tipo"]],
+            proyeccion[["Fecha", "Consumo", "Tipo"]]
         ],
         ignore_index=True
     )
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.6 GRÁFICO CON LÍNEAS CONECTADAS Y COLORES
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     fig_proyeccion = px.line(
         datos_grafico,
@@ -1199,12 +1148,7 @@ if len(consumo_mensual) >= 1:
         height=450,
         paper_bgcolor="white",
         plot_bgcolor="white",
-        margin=dict(
-            t=25,
-            b=30,
-            l=20,
-            r=20
-        ),
+        margin=dict(t=25, b=30, l=20, r=20),
         xaxis=dict(
             tickformat="%b %Y",
             title="Mes",
@@ -1222,23 +1166,22 @@ if len(consumo_mensual) >= 1:
         use_container_width=True
     )
 
-    # -------------------------------------------------
+    # -----------------------------------------------------
     # 17.7 TABLA DE CÁLCULO DE LA PROYECCIÓN
-    # -------------------------------------------------
+    # -----------------------------------------------------
 
     st.markdown("#### Detalle del promedio móvil")
 
     detalle_proyeccion = []
-
     valores_historicos = consumo_real.tolist()
 
     for i in range(MESES_PROYECCION):
 
         ultimos_tres_meses = valores_historicos[-3:]
 
-        promedio_movil = sum(
-            ultimos_tres_meses
-        ) / len(ultimos_tres_meses)
+        promedio_movil = (
+            sum(ultimos_tres_meses) / len(ultimos_tres_meses)
+        )
 
         mes_proyectado = ultimo_mes + i + 1
 
@@ -1250,13 +1193,9 @@ if len(consumo_mensual) >= 1:
             "Promedio móvil": round(promedio_movil, 2)
         })
 
-        valores_historicos.append(
-            promedio_movil
-        )
+        valores_historicos.append(promedio_movil)
 
-    tabla_proyeccion = pd.DataFrame(
-        detalle_proyeccion
-    )
+    tabla_proyeccion = pd.DataFrame(detalle_proyeccion)
 
     st.dataframe(
         tabla_proyeccion,
@@ -1279,9 +1218,9 @@ else:
     )
 
 
-# =====================================================
+# =========================================================
 # 18. PIE DE PÁGINA
-# =====================================================
+# =========================================================
 
 st.markdown(
     """
