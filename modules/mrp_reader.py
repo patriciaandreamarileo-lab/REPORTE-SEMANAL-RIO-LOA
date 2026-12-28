@@ -1,4 +1,3 @@
-
 import io
 import re
 import unicodedata
@@ -7,7 +6,6 @@ import pandas as pd
 import streamlit as st
 
 from openpyxl import load_workbook
-
 from modules.github_storage import descargar_archivo_github
 
 
@@ -16,9 +14,7 @@ from modules.github_storage import descargar_archivo_github
 # =====================================================
 
 RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
-
 FILA_ENCABEZADOS = 10
-
 CENTRO_RIO_LOA = "E024"
 
 COLUMNAS_MRP = [
@@ -47,11 +43,10 @@ COLUMNAS_MRP = [
 
 
 # =====================================================
-# 2. FUNCIONES DE LIMPIEZA
+# 2. FUNCIONES DE LIMPIEZA Y NORMALIZACIÓN
 # =====================================================
 
 def limpiar_texto(valor):
-
     if valor is None:
         return ""
 
@@ -65,7 +60,6 @@ def limpiar_texto(valor):
 
 
 def normalizar_codigo(valor):
-
     if valor is None:
         return ""
 
@@ -84,19 +78,16 @@ def normalizar_codigo(valor):
 
 
 def normalizar_encabezado(valor):
-
     texto = limpiar_texto(valor).lower()
 
     texto = unicodedata.normalize(
-        "NFKD",
-        texto
+        "NFKD", texto
     ).encode("ascii", "ignore").decode("ascii")
 
     return " ".join(texto.split())
 
 
 def convertir_numero(valor):
-
     if valor is None:
         return None
 
@@ -116,26 +107,46 @@ def convertir_numero(valor):
 
     texto = texto.replace(" ", "")
 
-    # Formato chileno: 146.933,00
     if "," in texto and "." in texto:
         texto = texto.replace(".", "").replace(",", ".")
-
     elif "," in texto:
         texto = texto.replace(",", ".")
 
     try:
         return float(texto)
-
     except (ValueError, TypeError):
         return None
 
 
+def obtener_indice_columnas(encabezados):
+    """
+    Construye un diccionario de posiciones utilizando
+    los nombres reales de las columnas del Excel.
+    """
+
+    indices = {}
+
+    for indice, encabezado in enumerate(encabezados):
+        nombre = normalizar_encabezado(encabezado)
+
+        if nombre:
+            indices[nombre] = indice
+
+    return indices
+
+
+def obtener_valor_fila(fila, indice):
+    if indice is None or indice >= len(fila):
+        return None
+
+    return fila[indice]
+
+
 # =====================================================
-# 3. LECTURA DEL MRP DESDE GITHUB
-#    HOJA NS
+# 3. LECTURA DEL MRP DESDE GITHUB - HOJA NS
 # =====================================================
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=60, show_spinner=False)
 def cargar_mrp():
 
     contenido = descargar_archivo_github(RUTA_MRP)
@@ -143,6 +154,11 @@ def cargar_mrp():
     if contenido is None:
         raise FileNotFoundError(
             "No se encontró el archivo MRP en GitHub."
+        )
+
+    if not contenido:
+        raise ValueError(
+            "El archivo MRP descargado desde GitHub está vacío."
         )
 
     archivo = io.BytesIO(contenido)
@@ -154,71 +170,143 @@ def cargar_mrp():
     )
 
     try:
-
         if "NS" not in libro.sheetnames:
             raise ValueError(
-                "No se encontró la hoja NS."
+                "No se encontró la hoja NS en el archivo MRP."
             )
 
         hoja = libro["NS"]
 
-        filas = list(
+        encabezados_excel = next(
             hoja.iter_rows(
                 min_row=FILA_ENCABEZADOS,
+                max_row=FILA_ENCABEZADOS,
                 min_col=1,
-                max_col=21,
+                max_col=hoja.max_column,
                 values_only=True
-            )
+            ),
+            None
         )
 
-        if not filas:
+        if not encabezados_excel:
             raise ValueError(
-                "La hoja NS está vacía."
+                "No se encontraron encabezados en la fila 10 de la hoja NS."
             )
 
-        encabezados_excel = [
-            limpiar_texto(valor)
-            for valor in filas[0]
-        ]
+        indices = obtener_indice_columnas(encabezados_excel)
 
-        if encabezados_excel[:4] != [
+        # Los encabezados se buscan por nombre, no por posición.
+        columnas_normalizadas = {
+            normalizar_encabezado(columna): columna
+            for columna in COLUMNAS_MRP
+        }
+
+        columnas_encontradas = {}
+
+        for nombre_normalizado, nombre_original in columnas_normalizadas.items():
+            if nombre_normalizado in indices:
+                columnas_encontradas[nombre_original] = indices[
+                    nombre_normalizado
+                ]
+
+        # Validar las columnas indispensables para el análisis.
+        columnas_obligatorias = [
             "Centro",
             "Material",
             "Descripción del material",
-            "UM"
-        ]:
+            "UM",
+            "MMPP Activa",
+            "Riesgo MMPP",
+            "NS Corregido"
+        ]
 
+        faltantes = [
+            columna
+            for columna in columnas_obligatorias
+            if columna not in columnas_encontradas
+        ]
+
+        if faltantes:
             raise ValueError(
-                "Los encabezados de la hoja NS "
-                "no coinciden con la estructura esperada. "
-                f"Se encontraron: {encabezados_excel[:4]}"
+                "Faltan columnas necesarias en la hoja NS: "
+                + ", ".join(faltantes)
+                + ". Encabezados detectados: "
+                + ", ".join(
+                    limpiar_texto(x)
+                    for x in encabezados_excel
+                    if limpiar_texto(x)
+                )
             )
 
-        df = pd.DataFrame(
-            filas[1:],
-            columns=COLUMNAS_MRP
+        # Leer todas las filas posteriores al encabezado.
+        filas = hoja.iter_rows(
+            min_row=FILA_ENCABEZADOS + 1,
+            min_col=1,
+            max_col=hoja.max_column,
+            values_only=True
         )
+
+        registros = []
+
+        for fila in filas:
+
+            registro = {}
+
+            for columna in COLUMNAS_MRP:
+                indice = columnas_encontradas.get(columna)
+
+                registro[columna] = limpiar_texto(
+                    obtener_valor_fila(fila, indice)
+                ) if indice is not None else ""
+
+            # Recuperar valores numéricos sin convertirlos prematuramente.
+            for columna in [
+                "Riesgo MMPP",
+                "Consumo X̄",
+                "Stock Actual",
+                "Stock Óptimo",
+                "Stock Seguridad",
+                "Stock Máximo",
+                "Prod. saldo m",
+                "Cob. [Meses]",
+                "Cobertura a [Días]",
+                "Sobrestock [%]",
+                "NS"
+            ]:
+                indice = columnas_encontradas.get(columna)
+
+                if indice is not None:
+                    registro[columna] = obtener_valor_fila(
+                        fila, indice
+                    )
+
+            registros.append(registro)
+
+        df = pd.DataFrame(registros, columns=COLUMNAS_MRP)
 
         df = df.dropna(how="all").copy()
 
-        for columna in df.select_dtypes(
-            include=["object"]
-        ).columns:
-
-            df[columna] = df[columna].apply(
-                limpiar_texto
-            )
-
         df["Centro"] = (
             df["Centro"]
-            .astype(str)
-            .str.strip()
+            .apply(limpiar_texto)
             .str.upper()
+            .str.strip()
         )
 
-        df["Material"] = (
-            df["Material"]
-            .apply(normalizar_codigo)
+        df["Material"] = df["Material"].apply(normalizar_codigo)
+
+        df["MMPP Activa"] = (
+            df["MMPP Activa"]
+            .apply(limpiar_texto)
+            .str.upper()
+            .str.strip()
+        )
+
+        df["NS Corregido"] = (
+            df["NS Corregido"]
+            .apply(limpiar_texto)
+            .str.upper()
+            .str.strip()
         )
 
         df = df[
@@ -227,6 +315,10 @@ def cargar_mrp():
             & (df["Material"] != "")
             & (df["Material"] != "NONE")
         ].copy()
+
+        # No convertir Riesgo MMPP aquí a cero.
+        # Se conserva el dato original para poder detectar
+        # valores vacíos o fórmulas sin resultado calculado.
 
         return df.reset_index(drop=True), libro.sheetnames
 
@@ -238,7 +330,7 @@ def cargar_mrp():
 # 4. OBTENER MATERIAS PRIMAS DE RÍO LOA
 # =====================================================
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=60, show_spinner=False)
 def obtener_datos_rio_loa():
 
     df, _ = cargar_mrp()
@@ -255,7 +347,7 @@ def obtener_datos_rio_loa():
 # 5. OBTENER MATERIAS PRIMAS ACTIVAS
 # =====================================================
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=60, show_spinner=False)
 def obtener_materias_primas_activas():
 
     df = obtener_datos_rio_loa()
@@ -285,7 +377,6 @@ def obtener_materias_primas_activas():
 def obtener_resumen_mrp():
 
     df, hojas = cargar_mrp()
-
     datos_rio_loa = obtener_datos_rio_loa()
 
     return {
@@ -304,8 +395,6 @@ def obtener_resumen_mrp():
 
 def encontrar_columnas_hoja_mrp(hoja):
 
-    # Buscar encabezados en las primeras 20 filas.
-
     for numero_fila, fila in enumerate(
         hoja.iter_rows(
             min_row=1,
@@ -318,7 +407,6 @@ def encontrar_columnas_hoja_mrp(hoja):
         encabezados = {}
 
         for indice, valor in enumerate(fila):
-
             nombre = normalizar_encabezado(valor)
 
             if nombre:
@@ -336,12 +424,7 @@ def encontrar_columnas_hoja_mrp(hoja):
             nombre in encabezados
             for nombre in columnas_necesarias
         ):
-
-            return (
-                numero_fila,
-                encabezados,
-                fila
-            )
+            return numero_fila, encabezados, fila
 
     raise ValueError(
         "No se encontraron los encabezados necesarios "
@@ -373,29 +456,21 @@ def identificar_columnas_meses(
         if valor is None:
             continue
 
-        # Encabezado como fecha real de Excel.
-
         if (
             hasattr(valor, "year")
             and hasattr(valor, "month")
         ):
-
             meses.append({
                 "indice": indice,
                 "valor": valor,
-                "orden": (
-                    valor.year * 100 + valor.month
-                )
+                "orden": valor.year * 100 + valor.month
             })
-
-        # Encabezado como texto: nov-26, dic-26, etc.
 
         elif isinstance(valor, str):
 
             texto = valor.strip().lower()
 
             if re.match(patron_mes, texto):
-
                 meses.append({
                     "indice": indice,
                     "valor": valor,
@@ -415,7 +490,7 @@ def identificar_columnas_meses(
 # 9. CARGAR INDICADORES DE LA HOJA MRP
 # =====================================================
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=60, show_spinner=False)
 def cargar_indicadores_mrp():
 
     contenido = descargar_archivo_github(RUTA_MRP)
@@ -442,10 +517,6 @@ def cargar_indicadores_mrp():
 
         hoja = libro["MRP"]
 
-        # -------------------------------------------------
-        # A. IDENTIFICAR ENCABEZADOS
-        # -------------------------------------------------
-
         (
             fila_encabezados,
             encabezados,
@@ -454,30 +525,18 @@ def cargar_indicadores_mrp():
 
         col_centro = encabezados["centro"]
         col_material = encabezados["material"]
-        col_descripcion = encabezados[
-            "descripcion del material"
-        ]
+        col_descripcion = encabezados["descripcion del material"]
         col_stock = encabezados["stock actual"]
         col_tipo = encabezados["mrp"]
-
-        # -------------------------------------------------
-        # B. IDENTIFICAR EL ÚLTIMO MES
-        # -------------------------------------------------
 
         meses = identificar_columnas_meses(
             valores_encabezado,
             col_tipo
         )
 
-        # Tomar el último mes según el orden de las columnas.
-
         mes_actual = meses[-1]
-
         columna_mes_actual = mes_actual["indice"]
-
         nombre_mes_actual = mes_actual["valor"]
-
-        # Limitar la lectura hasta la columna necesaria.
 
         max_columna_lectura = max(
             col_centro,
@@ -488,12 +547,7 @@ def cargar_indicadores_mrp():
             columna_mes_actual
         ) + 1
 
-        # -------------------------------------------------
-        # C. RECORRER LA HOJA UNA SOLA VEZ
-        # -------------------------------------------------
-
         registros = []
-
         material_actual = None
 
         for fila in hoja.iter_rows(
@@ -503,15 +557,11 @@ def cargar_indicadores_mrp():
         ):
 
             centro = normalizar_codigo(
-                fila[col_centro]
-                if len(fila) > col_centro
-                else None
+                fila[col_centro] if len(fila) > col_centro else None
             ).upper()
 
             material = normalizar_codigo(
-                fila[col_material]
-                if len(fila) > col_material
-                else None
+                fila[col_material] if len(fila) > col_material else None
             )
 
             descripcion = limpiar_texto(
@@ -521,24 +571,14 @@ def cargar_indicadores_mrp():
             )
 
             tipo = normalizar_encabezado(
-                fila[col_tipo]
-                if len(fila) > col_tipo
-                else None
+                fila[col_tipo] if len(fila) > col_tipo else None
             )
-
-            # ---------------------------------------------
-            # D. DETECTAR UNA NUEVA MATERIA PRIMA
-            # ---------------------------------------------
 
             if centro == CENTRO_RIO_LOA and material:
 
                 material_actual = None
 
-                if tipo in [
-                    "cons proy",
-                    "consumo proy",
-                    ""
-                ]:
+                if tipo in ["cons proy", "consumo proy"]:
 
                     stock = convertir_numero(
                         fila[col_stock]
@@ -547,35 +587,21 @@ def cargar_indicadores_mrp():
                     )
 
                     material_actual = {
-
                         "Centro": centro,
-
                         "Material": material,
-
                         "Descripción": descripcion,
-
                         "Stock Actual": stock,
-
                         "Consumo real acumulado": None,
-
                         "Mes MRP": nombre_mes_actual
-
                     }
 
                     registros.append(material_actual)
 
                 continue
 
-            # ---------------------------------------------
-            # E. BUSCAR CONS. ACU EN EL BLOQUE ACTUAL
-            # ---------------------------------------------
-
             if material_actual is not None:
 
-                if tipo in [
-                    "cons acu",
-                    "consumo acu"
-                ]:
+                if tipo in ["cons acu", "consumo acu"]:
 
                     valor_consumo = (
                         fila[columna_mes_actual]
@@ -585,15 +611,9 @@ def cargar_indicadores_mrp():
 
                     material_actual[
                         "Consumo real acumulado"
-                    ] = convertir_numero(
-                        valor_consumo
-                    )
+                    ] = convertir_numero(valor_consumo)
 
                     material_actual = None
-
-        # -------------------------------------------------
-        # F. CONSTRUIR RESULTADO
-        # -------------------------------------------------
 
         indicadores = pd.DataFrame(registros)
 
@@ -605,11 +625,7 @@ def cargar_indicadores_mrp():
             keep="last"
         )
 
-        indicadores = indicadores.reset_index(
-            drop=True
-        )
-
-        return indicadores
+        return indicadores.reset_index(drop=True)
 
     finally:
         libro.close()
@@ -622,7 +638,6 @@ def cargar_indicadores_mrp():
 def obtener_indicadores_material(material):
 
     df = cargar_indicadores_mrp()
-
     material = normalizar_codigo(material)
 
     if df.empty:
@@ -639,17 +654,10 @@ def obtener_indicadores_material(material):
     fila = resultado.iloc[0]
 
     return {
-
         "stock_actual": fila["Stock Actual"],
-
-        "consumo_acumulado": fila[
-            "Consumo real acumulado"
-        ],
-
+        "consumo_acumulado": fila["Consumo real acumulado"],
         "mes_mrp": fila["Mes MRP"],
-
         "descripcion": fila["Descripción"]
-
     }
 
 
@@ -660,9 +668,8 @@ def obtener_indicadores_material(material):
 def actualizar_mrp():
 
     cargar_mrp.clear()
-
     obtener_datos_rio_loa.clear()
-
     obtener_materias_primas_activas.clear()
-
     cargar_indicadores_mrp.clear()
+
+    st.cache_data.clear()
