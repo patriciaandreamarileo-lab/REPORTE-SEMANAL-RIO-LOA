@@ -93,8 +93,11 @@ def normalizar_texto(serie):
 
 def convertir_numero_chileno(valor):
 
+    if valor is None:
+        return float("nan")
+
     if pd.isna(valor):
-        return 0.0
+        return float("nan")
 
     if isinstance(valor, (int, float)):
         return float(valor)
@@ -102,10 +105,11 @@ def convertir_numero_chileno(valor):
     texto = str(valor).strip()
 
     if texto in ["", "-", "—", "None"]:
-        return 0.0
+        return float("nan")
 
     texto = texto.replace(" ", "")
 
+    # Formato chileno: 1.234,56
     if "," in texto and "." in texto:
         texto = texto.replace(".", "").replace(",", ".")
 
@@ -116,7 +120,7 @@ def convertir_numero_chileno(valor):
         return float(texto)
 
     except (ValueError, TypeError):
-        return 0.0
+        return float("nan")
 
 
 def convertir_numerico(df, columnas):
@@ -400,19 +404,13 @@ st.markdown(
     </div>
     """,
     unsafe_allow_html=True
-)      
+)
 
 
 # =====================================================
 # 12. CÁLCULO DEL NIVEL DE SERVICIO
 #     FÓRMULA EXACTA DE EXCEL
 # =====================================================
-
-# Condiciones:
-# Centro = E024
-# MMPP Activa = Si
-# NS Corregido = EB, SB o BB
-# Riesgo MMPP como ponderador
 
 datos_ns = datos_mrp.copy()
 
@@ -443,14 +441,14 @@ datos_ns = datos_ns[
 ].copy()
 
 
-# Convertir Riesgo MMPP respetando formato chileno.
+# Convertir riesgo conservando los valores faltantes.
 
 datos_ns["Riesgo MMPP"] = datos_ns[
     "Riesgo MMPP"
 ].apply(convertir_numero_chileno)
 
 
-# Sumas de riesgos por clasificación.
+# Sumas de riesgos.
 
 riesgo_eb = datos_ns.loc[
     datos_ns["NS Corregido"] == "EB",
@@ -509,17 +507,27 @@ total_clasificados = int(conteo.sum())
 # 13. COBERTURA Y ALERTAS
 # =====================================================
 
+# Convertir la cobertura a valores numéricos.
+# Los vacíos y datos no válidos se mantienen como NaN.
+
 cobertura_dias = pd.to_numeric(
     datos_activos["Cobertura a [Días]"],
     errors="coerce"
 )
 
-alertas = int(
-    (
-        cobertura_dias.notna()
-        & (cobertura_dias < 10)
-    ).sum()
+# Identificar únicamente coberturas informadas.
+
+materias_con_cobertura = cobertura_dias.notna()
+
+# Contar materias primas con cobertura menor a 10 días.
+# No considerar valores vacíos como cero.
+
+materias_criticas = (
+    materias_con_cobertura
+    & (cobertura_dias < 10)
 )
+
+alertas = int(materias_criticas.sum())
 
 
 # =====================================================
@@ -645,12 +653,11 @@ with col_resumen:
 
 
 # =====================================================
-# 15. DESGLOSE Y VALIDACIÓN DEL NIVEL DE SERVICIO
+# 15. DESGLOSE DEL CÁLCULO DEL NIVEL DE SERVICIO
 # =====================================================
 
 with st.expander(
-    "Ver detalle del cálculo del nivel de servicio",
-    expanded=False
+    "Ver detalle del cálculo del nivel de servicio"
 ):
 
     st.markdown(
@@ -737,8 +744,7 @@ with st.expander(
         )
 
     st.caption(
-        "La validación anterior es una referencia para el archivo "
-        "revisado. Si se carga otro MRP, los totales pueden cambiar."
+        "Los totales pueden cambiar cuando se carga una nueva versión del MRP."
     )
 
 
@@ -834,27 +840,24 @@ st.divider()
 
 st.subheader("Alertas de cobertura de inventario")
 
-materias_criticas = datos_activos[
-    datos_activos["Cobertura a [Días]"].notna()
-    & (
-        datos_activos["Cobertura a [Días]"] < 10
-    )
+materias_criticas_df = datos_activos[
+    materias_criticas
 ].copy()
 
-materias_criticas = materias_criticas.sort_values(
+materias_criticas_df = materias_criticas_df.sort_values(
     by="Cobertura a [Días]",
     ascending=True
 )
 
-if not materias_criticas.empty:
+if not materias_criticas_df.empty:
 
     st.error(
         f"⚠️ ¡ATENCIÓN! Se identificaron "
-        f"{len(materias_criticas)} materias primas "
+        f"{len(materias_criticas_df)} materias primas "
         "con menos de 10 días de cobertura."
     )
 
-    for _, fila in materias_criticas.iterrows():
+    for _, fila in materias_criticas_df.iterrows():
 
         with st.container(border=True):
 
@@ -1007,3 +1010,4 @@ st.markdown(
     """,
     unsafe_allow_html=True
 )
+
