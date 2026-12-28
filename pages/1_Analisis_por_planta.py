@@ -106,14 +106,10 @@ def convertir_numero_chileno(valor):
 
     texto = texto.replace(" ", "")
 
-    # Formato chileno: 1.234,56
-
     if "," in texto and "." in texto:
-
         texto = texto.replace(".", "").replace(",", ".")
 
     elif "," in texto:
-
         texto = texto.replace(",", ".")
 
     try:
@@ -161,6 +157,16 @@ def mostrar_tabla(df, columnas):
     )
 
 
+def formato_numero(valor, decimales=2):
+
+    return (
+        f"{valor:,.{decimales}f}"
+        .replace(",", "X")
+        .replace(".", ",")
+        .replace("X", ".")
+    )
+
+
 # =====================================================
 # 4. ENCABEZADO Y FECHA DE ACTUALIZACIÓN
 # =====================================================
@@ -172,7 +178,6 @@ st.markdown(
     "de materias primas de Río Loa."
 )
 
-
 try:
 
     fecha_actualizacion = obtener_fecha_actualizacion_github(
@@ -183,17 +188,38 @@ try:
 
         st.markdown(
             f"""
-<div style="display:flex;align-items:center;gap:16px;background:linear-gradient(110deg,#E4EFF9,#F0F6FC);border-left:5px solid #24669A;padding:16px 22px;border-radius:10px;margin-top:12px;margin-bottom:20px;box-shadow:0 2px 6px rgba(18,52,84,0.08);">
-    <div style="font-size:30px;min-width:35px;">🕒</div>
-    <div>
-        <div style="color:#45627D;font-size:13px;font-weight:700;letter-spacing:0.8px;margin-bottom:5px;">
-            ÚLTIMA ACTUALIZACIÓN DEL MRP
-        </div>
-        <div style="color:#123454;font-size:20px;font-weight:700;">
-            {fecha_actualizacion}
-        </div>
-    </div>
-</div>
+            <div style="
+                display:flex;
+                align-items:center;
+                gap:16px;
+                background:linear-gradient(110deg,#E4EFF9,#F0F6FC);
+                border-left:5px solid #24669A;
+                padding:16px 22px;
+                border-radius:10px;
+                margin-top:12px;
+                margin-bottom:20px;
+                box-shadow:0 2px 6px rgba(18,52,84,0.08);
+            ">
+                <div style="font-size:30px;min-width:35px;">🕒</div>
+                <div>
+                    <div style="
+                        color:#45627D;
+                        font-size:13px;
+                        font-weight:700;
+                        letter-spacing:0.8px;
+                        margin-bottom:5px;
+                    ">
+                        ÚLTIMA ACTUALIZACIÓN DEL MRP
+                    </div>
+                    <div style="
+                        color:#123454;
+                        font-size:20px;
+                        font-weight:700;
+                    ">
+                        {fecha_actualizacion}
+                    </div>
+                </div>
+            </div>
             """,
             unsafe_allow_html=True
         )
@@ -315,7 +341,7 @@ datos_rio_loa["MMPP Activa"] = normalizar_texto(
 
 datos_activos = datos_rio_loa[
     datos_rio_loa["MMPP Activa"].isin(
-        ["SI", "SÍ"]
+        ["SI", "SÍ", "1", "TRUE", "X"]
     )
 ].copy()
 
@@ -361,17 +387,35 @@ datos_activos["NS Corregido"] = normalizar_texto(
 
 st.markdown(
     """
-<div style="background:linear-gradient(110deg,#123454,#24669A);padding:28px;border-radius:14px;margin-bottom:20px;color:white;">
-    <div style="font-size:13px;font-weight:bold;letter-spacing:2px;color:#DCEAF7;">
-        ANÁLISIS INDIVIDUAL
+    <div style="
+        background:linear-gradient(110deg,#123454,#24669A);
+        padding:28px;
+        border-radius:14px;
+        margin-bottom:20px;
+        color:white;
+    ">
+        <div style="
+            font-size:13px;
+            font-weight:bold;
+            letter-spacing:2px;
+            color:#DCEAF7;
+        ">
+            ANÁLISIS INDIVIDUAL
+        </div>
+
+        <h2 style="
+            color:white;
+            font-size:30px;
+            margin-top:10px;
+            margin-bottom:5px;
+        ">
+            RÍO LOA
+        </h2>
+
+        <p style="color:#DCEAF7;margin:0;">
+            Calama | Enaex Chile | Centro E024
+        </p>
     </div>
-    <h2 style="color:white;font-size:30px;margin-top:10px;margin-bottom:5px;">
-        RÍO LOA
-    </h2>
-    <p style="color:#DCEAF7;margin:0;">
-        Calama | Enaex Chile | Centro E024
-    </p>
-</div>
     """,
     unsafe_allow_html=True
 )
@@ -382,7 +426,7 @@ st.markdown(
 #     FÓRMULA EXACTA DE EXCEL
 # =====================================================
 
-# La fórmula original utiliza:
+# Condiciones:
 # Centro = E024
 # MMPP Activa = Si
 # NS Corregido = EB, SB o BB
@@ -404,7 +448,11 @@ datos_ns["NS Corregido"] = normalizar_texto(
 
 datos_ns = datos_ns[
     (datos_ns["Centro"] == CENTRO_RIO_LOA)
-    & (datos_ns["MMPP Activa"].isin(["SI", "SÍ"]))
+    & (
+        datos_ns["MMPP Activa"].isin(
+            ["SI", "SÍ", "1", "TRUE", "X"]
+        )
+    )
     & (
         datos_ns["NS Corregido"].isin(
             ["EB", "SB", "BB"]
@@ -412,12 +460,15 @@ datos_ns = datos_ns[
     )
 ].copy()
 
+
+# Convertir Riesgo MMPP respetando formato chileno.
+
 datos_ns["Riesgo MMPP"] = datos_ns[
     "Riesgo MMPP"
 ].apply(convertir_numero_chileno)
 
 
-# Sumas de riesgos
+# Sumas de riesgos por clasificación.
 
 riesgo_eb = datos_ns.loc[
     datos_ns["NS Corregido"] == "EB",
@@ -435,7 +486,7 @@ riesgo_bb = datos_ns.loc[
 ].sum()
 
 
-# Denominador
+# Denominador.
 
 riesgo_total = (
     riesgo_eb
@@ -444,7 +495,7 @@ riesgo_total = (
 )
 
 
-# Fórmula original
+# Fórmula original de Excel.
 
 if riesgo_total > 0:
 
@@ -458,7 +509,7 @@ else:
     nivel_servicio = 0.0
 
 
-# Distribución para el gráfico
+# Distribución para el gráfico.
 
 conteo = (
     datos_ns["NS Corregido"]
@@ -612,11 +663,12 @@ with col_resumen:
 
 
 # =====================================================
-# 15. DESGLOSE DEL CÁLCULO DEL NIVEL DE SERVICIO
+# 15. DESGLOSE Y VALIDACIÓN DEL NIVEL DE SERVICIO
 # =====================================================
 
 with st.expander(
-    "Ver detalle del cálculo del nivel de servicio"
+    "Ver detalle del cálculo del nivel de servicio",
+    expanded=False
 ):
 
     st.markdown(
@@ -649,7 +701,7 @@ with st.expander(
 
         st.metric(
             "Riesgo total",
-            f"{riesgo_total:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            formato_numero(riesgo_total)
         )
 
     with col_b:
@@ -662,6 +714,49 @@ with st.expander(
     st.caption(
         "Fórmula: (Riesgo EB + 0,5 × Riesgo SB) "
         "/ (Riesgo EB + Riesgo SB + Riesgo BB) × 100."
+    )
+
+    st.divider()
+
+    st.markdown("**Validación de los datos utilizados**")
+
+    st.write(
+        f"Centro considerado: {CENTRO_RIO_LOA}"
+    )
+
+    st.write(
+        f"Materias primas activas clasificadas: {total_clasificados}"
+    )
+
+    st.write(
+        f"Registros activos del centro: {len(datos_activos)}"
+    )
+
+    st.write(
+        f"Registros incluidos en el cálculo: {len(datos_ns)}"
+    )
+
+    if datos_ns["Riesgo MMPP"].isna().any():
+
+        st.warning(
+            "Existen registros con Riesgo MMPP vacío o no numérico. "
+            "Revisa las fórmulas y los valores guardados en el Excel."
+        )
+
+    if (
+        abs(riesgo_eb - 867) < 0.001
+        and abs(riesgo_sb - 549) < 0.001
+        and abs(riesgo_bb - 349) < 0.001
+    ):
+
+        st.success(
+            "Los riesgos EB, SB y BB coinciden con el MRP "
+            "que fue revisado: 867, 549 y 349."
+        )
+
+    st.caption(
+        "La validación anterior es una referencia para el archivo "
+        "revisado. Si se carga otro MRP, los totales pueden cambiar."
     )
 
 
@@ -799,7 +894,7 @@ if not materias_criticas.empty:
             col2.metric(
                 "Stock actual",
                 (
-                    f"{fila['Stock Actual']:,.2f}"
+                    formato_numero(fila["Stock Actual"])
                     if pd.notna(fila["Stock Actual"])
                     else "Sin información"
                 )
@@ -808,7 +903,7 @@ if not materias_criticas.empty:
             col3.metric(
                 "Consumo promedio",
                 (
-                    f"{fila['Consumo X̄']:,.2f}"
+                    formato_numero(fila["Consumo X̄"])
                     if pd.notna(fila["Consumo X̄"])
                     else "Sin información"
                 )
@@ -879,7 +974,7 @@ if materiales_disponibles:
             col1.metric(
                 "Stock actual",
                 (
-                    f"{fila['Stock Actual']:,.2f}"
+                    formato_numero(fila["Stock Actual"])
                     if pd.notna(fila["Stock Actual"])
                     else "Sin información"
                 )
@@ -888,7 +983,7 @@ if materiales_disponibles:
             col2.metric(
                 "Consumo promedio",
                 (
-                    f"{fila['Consumo X̄']:,.2f}"
+                    formato_numero(fila["Consumo X̄"])
                     if pd.notna(fila["Consumo X̄"])
                     else "Sin información"
                 )
@@ -917,11 +1012,16 @@ st.divider()
 
 st.markdown(
     """
-<div style="text-align:center;color:#8492A6;font-size:12px;padding:15px;">
-    ENAEX CHILE | RÍO LOA | CENTRO E024
-    <br>
-    Dashboard de gestión de materias primas
-</div>
+    <div style="
+        text-align:center;
+        color:#8492A6;
+        font-size:12px;
+        padding:15px;
+    ">
+        ENAEX CHILE | RÍO LOA | CENTRO E024
+        <br>
+        Dashboard de gestión de materias primas
+    </div>
     """,
     unsafe_allow_html=True
 )
