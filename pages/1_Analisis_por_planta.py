@@ -385,54 +385,24 @@ datos_activos["NS Corregido"] = normalizar_texto(
 )
 
 
-
 # =====================================================
 # 11. ENCABEZADO DE RÍO LOA
 # =====================================================
 
 st.markdown(
-    """
-    <div style="
-        background: linear-gradient(110deg, #238653 0%, #1C6658 48%, #123B56 100%);
-        padding: 30px;
-        border-radius: 14px;
-        margin-bottom: 20px;
-        color: white;
-        min-height: 140px;
-        box-sizing: border-box;
-    ">
-        <div style="
-            font-size: 13px;
-            font-weight: bold;
-            letter-spacing: 2px;
-            color: #FFFFFF;
-            margin-bottom: 26px;
-        ">
-            ANÁLISIS INDIVIDUAL
-        </div>
-
-        <h2 style="
-            color: #FFFFFF;
-            font-size: 30px;
-            font-weight: 700;
-            margin-top: 0;
-            margin-bottom: 24px;
-        ">
-            RÍO LOA
-        </h2>
-
-        <p style="
-            color: #FFFFFF;
-            font-size: 15px;
-            margin: 0;
-        ">
-            Calama | Enaex Chile | Centro E024
-        </p>
-    </div>
-    """,
+    '<div style="background:linear-gradient(110deg,#238653 0%,#1C6658 48%,#123B56 100%);padding:30px;border-radius:14px;margin-bottom:20px;color:white;min-height:200px;box-sizing:border-box;">'
+    '<div style="font-size:13px;font-weight:bold;letter-spacing:2px;color:#FFFFFF;margin-bottom:26px;">'
+    'ANÁLISIS INDIVIDUAL'
+    '</div>'
+    '<h2 style="color:#FFFFFF;font-size:30px;font-weight:700;margin:0 0 24px 0;">'
+    'RÍO LOA'
+    '</h2>'
+    '<p style="color:#FFFFFF;font-size:15px;margin:0;">'
+    'Calama | Enaex Chile | Centro E024'
+    '</p>'
+    '</div>',
     unsafe_allow_html=True
 )
-
 
 
 # =====================================================
