@@ -83,7 +83,6 @@ def descargar_archivo_github(ruta):
     ):
 
         contenido = datos["content"].replace("\n", "")
-
         archivo_bytes = base64.b64decode(contenido)
 
         if archivo_bytes:
@@ -199,7 +198,6 @@ def subir_archivo_github(
         )
 
     url = construir_url(ruta)
-
     headers = obtener_headers()
 
     respuesta_actual = requests.get(
@@ -251,10 +249,7 @@ def subir_archivo_github(
             f"{respuesta.text}"
         )
 
-    # IMPORTANTE:
-    # Limpiar todas las cachés después de guardar un archivo.
-    # Esto obliga a las páginas a consultar nuevamente GitHub.
-
+    # Limpiar todas las cachés después de guardar el archivo.
     st.cache_data.clear()
 
     return True
