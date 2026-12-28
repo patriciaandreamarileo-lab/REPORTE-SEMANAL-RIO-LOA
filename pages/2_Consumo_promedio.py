@@ -596,6 +596,7 @@ if catalogo.empty:
     st.stop()
 
 
+
 # =====================================================
 # 9. ENCABEZADO
 # =====================================================
@@ -606,7 +607,6 @@ st.markdown(
     "Análisis histórico de los movimientos y consumo "
     "de materias primas de Río Loa."
 )
-
 
 # -----------------------------------------------------
 # 9.1 FECHA DE ÚLTIMA ACTUALIZACIÓN DEL CONSUMO
@@ -622,17 +622,25 @@ try:
 
         st.markdown(
             f"""
-<div style="display:flex; align-items:center; gap:16px; background:linear-gradient(110deg,#E4EFF9,#F0F6FC); border-left:5px solid #24669A; padding:16px 22px; border-radius:10px; margin-top:12px; margin-bottom:20px; box-shadow:0 2px 6px rgba(18,52,84,0.08);">
-    <div style="font-size:30px; min-width:35px;">🕒</div>
-    <div>
-        <div style="color:#45627D; font-size:13px; font-weight:700; letter-spacing:0.8px; margin-bottom:5px;">
-            ÚLTIMA ACTUALIZACIÓN DEL CONSUMO MENSUAL
-        </div>
-        <div style="color:#123454; font-size:20px; font-weight:700;">
-            {fecha_actualizacion}
-        </div>
-    </div>
-</div>
+            <div style="display:flex; align-items:center; gap:16px;
+            background:linear-gradient(110deg,#E4EFF9,#F0F6FC);
+            border-left:5px solid #24669A;
+            padding:16px 22px; border-radius:10px;
+            margin-top:12px; margin-bottom:20px;
+            box-shadow:0 2px 6px rgba(18,52,84,0.08);">
+                <div style="font-size:30px; min-width:35px;">🕒</div>
+                <div>
+                    <div style="color:#45627D; font-size:13px;
+                    font-weight:700; letter-spacing:0.8px;
+                    margin-bottom:5px;">
+                        ÚLTIMA ACTUALIZACIÓN DEL CONSUMO MENSUAL
+                    </div>
+                    <div style="color:#123454; font-size:20px;
+                    font-weight:700;">
+                        {fecha_actualizacion}
+                    </div>
+                </div>
+            </div>
             """,
             unsafe_allow_html=True
         )
@@ -640,7 +648,8 @@ try:
     else:
 
         st.warning(
-            "No fue posible obtener la fecha de actualización del archivo de consumo."
+            "No fue posible obtener la fecha de actualización "
+            "del archivo de consumo."
         )
 
 except Exception:
@@ -650,8 +659,12 @@ except Exception:
     )
 
 
+# -----------------------------------------------------
+# 9.2 ENCABEZADO RÍO LOA
+# -----------------------------------------------------
+
 encabezado_html = (
-    '<div style="background:linear-gradient(110deg,#153653 0%,#286B9B 100%);'
+    '<div style="background:linear-gradient(110deg,#238653 0%,#1C6658 48%,#123B56 100%);'
     'padding:35px;border-radius:16px;margin-top:20px;margin-bottom:25px;">'
     '<div style="font-size:13px;font-weight:bold;color:#FFFFFF;letter-spacing:2px;">'
     'ANÁLISIS INDIVIDUAL'
@@ -672,71 +685,6 @@ st.markdown(
 
 st.divider()
 
-
-# =====================================================
-# 10. BUSCADOR Y SELECTOR DE MATERIAS PRIMAS
-# =====================================================
-
-st.subheader("Selección de materia prima")
-
-st.markdown(
-    "Busca una materia prima por su código SAP "
-    "o por su descripción."
-)
-
-busqueda = st.text_input(
-    "Buscar material",
-    placeholder="Escribe un código o nombre de material...",
-    key="busqueda_consumo_rio_loa"
-)
-
-catalogo_filtrado = catalogo.copy()
-
-if busqueda.strip():
-
-    termino = busqueda.strip().lower()
-
-    catalogo_filtrado = catalogo[
-        catalogo["Material"].str.lower().str.contains(
-            termino,
-            na=False
-        )
-        |
-        catalogo["Descripción material"].str.lower().str.contains(
-            termino,
-            na=False
-        )
-    ].copy()
-
-
-if catalogo_filtrado.empty:
-
-    st.warning(
-        "No se encontraron materias primas con esa búsqueda."
-    )
-
-    st.stop()
-
-
-opciones_materiales = [
-    (
-        str(fila["Material"]),
-        str(fila["Descripción material"])
-    )
-    for _, fila in catalogo_filtrado.iterrows()
-]
-
-seleccion = st.selectbox(
-    "Seleccionar materia prima",
-    options=opciones_materiales,
-    format_func=lambda material: (
-        f"{material[0]} -- {material[1]}"
-    ),
-    key="selector_consumo_rio_loa"
-)
-
-codigo_seleccionado = seleccion[0]
-descripcion_seleccionada = seleccion[1]
 
 
 # =====================================================
