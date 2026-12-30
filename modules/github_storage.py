@@ -1,3 +1,4 @@
+
 import base64
 import requests
 import streamlit as st
@@ -56,72 +57,85 @@ def descargar_archivo_github(ruta):
 
     _, _, rama = obtener_configuracion()
 
-    url = construir_url(ruta)
+    # Ruta principal y compatibilidad con el archivo anterior.
+    rutas_busqueda = [ruta]
 
-    respuesta = requests.get(
-        url,
-        headers=obtener_headers(),
-        params={"ref": rama},
-        timeout=60
-    )
-
-    if respuesta.status_code == 404:
-        return None
-
-    if respuesta.status_code != 200:
-
-        raise Exception(
-            f"Error al consultar {ruta}: "
-            f"{respuesta.status_code} - {respuesta.text}"
+    if ruta == RUTA_CONSUMO:
+        rutas_busqueda.append(
+            "data/CONSUMO/consumo_rio_loa.xlsx"
         )
 
-    datos = respuesta.json()
+    for ruta_actual in rutas_busqueda:
 
-    if (
-        datos.get("encoding") == "base64"
-        and datos.get("content")
-    ):
+        url = construir_url(ruta_actual)
 
-        contenido = datos["content"].replace("\n", "")
-        archivo_bytes = base64.b64decode(contenido)
-
-        if archivo_bytes:
-            return archivo_bytes
-
-    download_url = datos.get("download_url")
-
-    if not download_url:
-
-        raise Exception(
-            f"GitHub no proporcionó una URL de descarga "
-            f"para el archivo {ruta}."
+        respuesta = requests.get(
+            url,
+            headers=obtener_headers(),
+            params={"ref": rama},
+            timeout=60
         )
 
-    respuesta_archivo = requests.get(
-        download_url,
-        headers={
-            "Authorization": obtener_headers()["Authorization"],
-            "Accept": "application/octet-stream"
-        },
-        timeout=120
-    )
+        if respuesta.status_code == 404:
+            continue
 
-    if respuesta_archivo.status_code != 200:
+        if respuesta.status_code != 200:
 
-        raise Exception(
-            f"No fue posible descargar el archivo original: "
-            f"{respuesta_archivo.status_code}"
+            raise Exception(
+                f"Error al consultar {ruta_actual}: "
+                f"{respuesta.status_code} - {respuesta.text}"
+            )
+
+        datos = respuesta.json()
+
+        if (
+            datos.get("encoding") == "base64"
+            and datos.get("content")
+        ):
+
+            contenido = datos["content"].replace("\n", "")
+
+            archivo_bytes = base64.b64decode(contenido)
+
+            if archivo_bytes:
+                return archivo_bytes
+
+        download_url = datos.get("download_url")
+
+        if not download_url:
+
+            raise Exception(
+                f"GitHub no proporcionó una URL de descarga "
+                f"para el archivo {ruta_actual}."
+            )
+
+        respuesta_archivo = requests.get(
+            download_url,
+            headers={
+                "Authorization": obtener_headers()["Authorization"],
+                "Accept": "application/octet-stream"
+            },
+            timeout=120
         )
 
-    contenido = respuesta_archivo.content
+        if respuesta_archivo.status_code != 200:
 
-    if not contenido:
+            raise Exception(
+                f"No fue posible descargar el archivo original: "
+                f"{respuesta_archivo.status_code}"
+            )
 
-        raise Exception(
-            f"El archivo descargado está vacío: {ruta}"
-        )
+        contenido = respuesta_archivo.content
 
-    return contenido
+        if not contenido:
+
+            raise Exception(
+                f"El archivo descargado está vacío: {ruta_actual}"
+            )
+
+        return contenido
+
+    return None
 
 
 # =========================================================
@@ -249,8 +263,7 @@ def subir_archivo_github(
             f"{respuesta.text}"
         )
 
-    # Limpiar todas las cachés después de guardar el archivo.
-
+    # Limpiar todas las cachés después de guardar.
     st.cache_data.clear()
 
     return True
@@ -280,6 +293,35 @@ def obtener_fecha_actualizacion_github(ruta):
         },
         timeout=30
     )
+
+    # Si la ruta general todavía no tiene commits,
+    # consultar la ruta anterior como respaldo.
+
+    if respuesta.status_code == 404 or (
+        respuesta.status_code == 200
+        and not respuesta.json()
+    ):
+
+        if ruta == RUTA_CONSUMO:
+
+            url_anterior = (
+                f"https://api.github.com/repos/"
+                f"{repositorio}/commits"
+            )
+
+            respuesta = requests.get(
+                url_anterior,
+                headers=obtener_headers(),
+                params={
+                    "path": "data/CONSUMO/consumo_rio_loa.xlsx",
+                    "sha": rama,
+                    "per_page": 1
+                },
+                timeout=30
+            )
+
+        else:
+            return None
 
     if respuesta.status_code == 404:
         return None
@@ -367,8 +409,7 @@ def verificar_conexion_github():
 
 RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
 
-# Excel general: contiene información de las tres plantas.
-# Cada página debe filtrar el centro que corresponda.
+# Archivo general de consumo de las tres plantas.
 RUTA_CONSUMO = "data/CONSUMO/consumo.xlsx"
 
 RUTA_PRECIOS = "data/PRECIOS/precios_rio_loa.xlsx"
