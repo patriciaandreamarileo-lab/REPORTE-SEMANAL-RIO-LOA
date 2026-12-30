@@ -250,6 +250,7 @@ def subir_archivo_github(
         )
 
     # Limpiar todas las cachés después de guardar el archivo.
+
     st.cache_data.clear()
 
     return True
@@ -361,15 +362,13 @@ def verificar_conexion_github():
 
 
 # =========================================================
-# 7. RUTAS DE ARCHIVOS DE RÍO LOA
+# 7. RUTAS DE ARCHIVOS
 # =========================================================
 
 RUTA_MRP = "data/MRP/Planificacion_MRP.xlsm"
 
-RUTA_CONSUMO = (
-    "data/CONSUMO/consumo_rio_loa.xlsx"
-)
+# Excel general: contiene información de las tres plantas.
+# Cada página debe filtrar el centro que corresponda.
+RUTA_CONSUMO = "data/CONSUMO/consumo.xlsx"
 
-RUTA_PRECIOS = (
-    "data/PRECIOS/precios_rio_loa.xlsx"
-)
+RUTA_PRECIOS = "data/PRECIOS/precios_rio_loa.xlsx"
